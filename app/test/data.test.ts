@@ -321,6 +321,7 @@ test("the form's edits rebuild published editions from scratch", { skip }, async
   const dh = hla.set(r, true, ctx);
   assert.equal(hla.has(dh, ctx), true);
   assert.equal(is(dh), "hs38dh");
+  assert.equal(is(edit.setMask(dh, "dragen_alt_mask_v1", true)), "hs38dh-dragen-alt-masked");
   // And back: each edit undoes, keeping the rest.
   assert.equal(is(edit.setHla(edit.setDecoys(dh, false), [], ctx.hla)), "grch38-full");
   assert.deepEqual(edit.hlaGroups(dh), edit.HLA_TYPING_GROUPS);

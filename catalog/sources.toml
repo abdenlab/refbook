@@ -175,10 +175,11 @@ files = ["Homo_sapiens_assembly38.dict", "Homo_sapiens_assembly38.fasta.fai", "H
 [[source]]
 name = "DRAGMAP"
 roles = ["input"]
-note = """Illumina's DRAGMAP (the open-source DRAGEN mapper) at release 1.3.0: hg38_alt_mask.bed, the spans DRAGEN's
-hg38 alt-masked references write as N (all 261 alts and 525 HLA alleles of hs38DH; the mask DRAGEN 3.x loads).
-Byte-identical to the copy in Broad's dragen_reference/. DRAGEN 4.3+ masks with later versions (v3, v4) from
-Illumina's reference collections, which publish no masked FASTA."""
+note = """Illumina's DRAGMAP (the open-source DRAGEN mapper) at release 1.3.0: hg38_alt_mask.bed, a DRAGEN alt mask
+over hs38DH (all 261 alts and 525 HLA alleles), the one Broad's masked FASTA for DRAGEN-GATK writes in.
+Byte-identical to the copy in Broad's dragen_reference/. DRAGEN 4.0+ masks with later versions (v3, v4 in
+Illumina's reference collections), inside its aligner only: no masked FASTA is published for them, and DRAGEN's
+own BAMs and CRAMs declare unmasked hs38DH."""
 base = "raw.githubusercontent.com/Illumina/DRAGMAP/1.3.0"
 files = ["COPYRIGHT", "README.md", "fasta_mask/hg38_alt_mask.bed"]
 

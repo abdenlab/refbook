@@ -99,9 +99,11 @@ Broad's `Homo_sapiens_assembly38` and 1000 Genomes'
 
 An edition is the reference a file's coordinates refer to, not an aligner's
 index. DRAGEN's graph references add population haplotypes to the hash table
-only, and write their output against the linear reference, so DRAGEN's linear
-and graph builds are one edition (`hs38dh-dragen-alt-masked` for the DRAGEN 3.x
-mask).
+only, and DRAGEN applies its alt mask only inside its aligner: its BAMs and
+CRAMs declare unmasked hs38DH, mask or graph or neither, so they identify as
+`hs38dh` (checked on the 1000 Genomes DRAGEN reanalyses, 4.0 to 4.4). The
+masked edition, `hs38dh-dragen-alt-masked`, is the FASTA Broad publishes for
+DRAGEN-GATK, which other tools align against.
 
 ## Books
 

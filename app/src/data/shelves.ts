@@ -82,7 +82,7 @@ const LAYOUT_NOTE: [string, string] = ["Laid out", "As submitted, or laid out in
 
 export const SHELVES: Record<string, Shelf> = {
   grch38: {
-    masks: [{ layer: "hardmask_grc", label: "GRC hard-mask" }],
+    masks: [{ layer: "hardmask_grc", label: "GRC hard-mask" }, { layer: "dragen_alt_mask_v1", label: "DRAGEN alt mask (v1)" }],
     extras: [EXTRAS.ebv, EXTRAS.hs38d1, EXTRAS.hla],
     guide: [
       COMPLETE_PRIMARY, EBV_GOAL,
@@ -96,6 +96,9 @@ export const SHELVES: Record<string, Shelf> = {
       maskGoal("Masking duplicated sequence",
         "Apply the GRC hard-mask: PAR regions on chrY (chrX keeps them), and duplicate copies of centromeric and acrocentric arrays on chr5, 14, 19, 21 and 22",
         "hardmask_grc"),
+      maskGoal("Match hs38DH shape without ALT-aware alignment",
+        "Use all of hs38DH's sequences but write N over its alt scaffolds and HLA alleles (wholly or in part) so that their reads map to the primary assembly. DRAGEN does this inside its aligner; as a FASTA, this is Broad's reference for DRAGEN-GATK.",
+        "dragen_alt_mask_v1"),
       iupacGoal("GRCh38"),
     ],
     notes: [
@@ -115,6 +118,7 @@ export const SHELVES: Record<string, Shelf> = {
       ]],
       ["Bases", [
         ["GRC hard-mask", "The spans the GRC replaces with N in its analysis sets: duplicated centromeric and WGS arrays on chromosomes 5, 14, 19, 21 and 22, and the pseudoautosomal regions on chrY."],
+        ["DRAGEN alt mask (v1)", "Illumina's hg38_alt_mask.bed (from DRAGMAP): 100.7 Mb of N over all 261 alt scaffolds and 525 HLA alleles of hs38DH, 67 alts and 472 alleles wholly. Broad's masked FASTA for DRAGEN-GATK writes it in. DRAGEN itself applies a mask only inside its aligner (from 4.0, later versions of it) and writes its BAMs and CRAMs against unmasked hs38DH. Wholly masked alleles of one length become the same sequence of N."],
         IUPAC_NOTE,
       ]],
     ],
