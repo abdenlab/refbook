@@ -32,7 +32,7 @@ KINDS = {"assembled-molecule": "chromosomes", "unlocalized-scaffold": "unlocaliz
          "fix-patch": "fix patches", "novel-patch": "novel patches"}
 OPERATIONS = {"hardmask_grc": "GRC hard-mask", "par_y": "chrY PARs to N", "iupac_to_n": "IUPAC -> N",
               "t2t_dj_rdna_phr": "DJ, rDNA, PHR to N", "t2t_5s_rdna": "5S rDNA to N", "chry": "chrY to N",
-              "chry_from_2": "chrY from its 2nd base to N",
+              "chry_from_2": "chrY from its 2nd base to N", "dragen_alt_mask_v1": "DRAGEN alt mask (v1)",
               "pad": "N-padded into its parent's coordinates", "orient": "turned to its parent's strand"}
 
 
@@ -185,10 +185,12 @@ class Catalog:
             stored = [(sq, r["md5"], r["length"], r["root_id"], list(r["operations"]))
                       for sq, r in self.sequence.items()]
             aliases = pq.read_table(self.file("aliases.parquet"), columns=["root_id", "alias"])
-            manifests = [(f, s.name, s.sha512t24u) for f, seqs in self.manifests.items() for s in seqs]
+            manifests = [(f, s.name, s.sha512t24u, s.root_id) for f, seqs in self.manifests.items() for s in seqs]
+            derivations = [(sq, d["root_id"], list(d["operations"])) for sq, ds in self.derivations.items()
+                           for d in ds]
             self._identify_tables = _core.IdentifyTables(
                 stored, list(self.root_length.items()),
-                list(zip(aliases["root_id"].to_pylist(), aliases["alias"].to_pylist())), manifests)
+                list(zip(aliases["root_id"].to_pylist(), aliases["alias"].to_pylist())), manifests, derivations)
         return self._identify_tables
 
     def spans(self, layer: str) -> dict[str, list[tuple[int, int]]]:

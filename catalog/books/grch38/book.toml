@@ -18,6 +18,7 @@ sources = [
   "GRCh38-withdrawn-fix-patches", "GRCh38-analysis-sets",
   "hs38d1", "EBV", "IMGT-HLA-3.18.0",
   "UCSC-hg38", "Ensembl-116", "GENCODE-50", "Broad-hg38-v0", "1000G-GRCh38", "iGenomes-GRCh38",
+  "DRAGMAP", "Broad-hg38-dragen",
 ]
 
 # Where a release's assembly_regions.txt and genomic_regions_definitions.txt disagree, the definitions are
@@ -40,6 +41,16 @@ why = "only in p13's assembly_regions.txt; no scaffold is placed in it"
 source = "GRCh38-analysis-sets"
 file = "unmasked_cognates_of_masked_CEN_PAR.txt"
 par_root = "CM000686.2"
+
+# Mask layers read from a published BED that names sequences as an edition does (`names`: a target whose recipe,
+# masks aside, gives each name's root). The bed_masks task refuses a name the edition lacks, a span past its root's
+# end, and overlapping spans; the recipes that mask with it are checked against their targets.
+[[bed_masks]]
+layer = "dragen_alt_mask_v1"
+source = "DRAGMAP"
+file = "fasta_mask/hg38_alt_mask.bed"
+names = "Broad_Homo_sapiens_assembly38"
+why = "DRAGEN's hg38 alt mask (v1): every alt scaffold and HLA allele of hs38DH, wholly or in part (100.7 Mb)"
 
 # Where names come from beyond the assembly reports (aliases.parquet). A chromAlias file gives a namespace's names
 # by GenBank accession; a reproduced target gives the names it uses, for its roots that have none in that

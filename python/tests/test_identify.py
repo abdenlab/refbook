@@ -122,9 +122,15 @@ def test_every_manifest_sequence_is_identified(cat):
     for (edition, s), a, b, c in zip(rows, by_md5, by_sq, by_name):
         m = store.metadata(cat, s.sha512t24u)["refbook"]
         assert a["evidence"] == "digest" and not a["notes"], (edition, s.name, a["notes"])
-        assert (a["sequence"], a["root_id"], a["operations"]) == (s.sha512t24u, m["root_id"], m["operations"])
+        # The store's root and operations, unless the name gives another root that makes the sequence (DRAGEN
+        # masks whole HLA alleles, so alleles of one length share a sequence of N): then that root's own.
+        root, ops = m["root_id"], m["operations"]
+        if s.root_id != root:
+            root, ops = s.root_id, min((list(d["operations"]) for d in cat.derivations[s.sha512t24u]
+                                        if d["root_id"] == s.root_id), key=len)
+        assert (a["sequence"], a["root_id"], a["operations"]) == (s.sha512t24u, root, ops)
         assert [{"edition": u["edition"], "name": u["name"]} for u in a["editions"]] == m["editions"]
-        assert b == a
+        assert b == {**a, "root_id": m["root_id"], "operations": m["operations"]}  # no name: the store's root
         if c["evidence"] == "name_and_length":
             settled += 1
             assert c["root_id"] == s.root_id and s.sha512t24u in c["cognates"]

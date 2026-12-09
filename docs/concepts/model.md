@@ -24,7 +24,9 @@ has 3,417:
   decoys, the Epstein–Barr virus, the Yoruba mitochondrion of hg19;
 - the IMGT/HLA alleles of hs38DH, as **external roots**: refbook may not
   redistribute their bases, so the catalog holds only their identifiers and
-  digests, and the library reads the bases from the IMGT/HLA release.
+  digests, and the library reads the bases from the IMGT/HLA release. A mask
+  is the only operation that may change one (DRAGEN's alt mask covers all of
+  hs38DH's alleles); the library applies it to the bases it reads.
 
 ## Layers
 
@@ -32,8 +34,9 @@ A **layer** annotates roots in their own coordinates (0-based, half-open): AGP
 components and gaps, where alt scaffolds and patches are placed on their
 parents, named regions (centromeres, pseudoautosomal regions), IUPAC
 positions, runs of `N`, soft-masking, and the hard-masks publishers apply
-(the GRC's, chrY's PARs, T2T's acrocentric masks). Where no publisher gives a
-mask's spans, refbook reads them from the masked files themselves.
+(the GRC's, chrY's PARs, T2T's acrocentric masks, DRAGEN's alt mask). Where no
+publisher gives a mask's spans, refbook reads them from the masked files
+themselves.
 
 ## Operations
 
@@ -93,6 +96,12 @@ publisher's name for a file (`hg38.analysisSet`, `GATK/GRCh38`) is an
 analysis set and iGenomes' `NCBI/GRCh38` are the same edition, as are the
 Broad's `Homo_sapiens_assembly38` and 1000 Genomes'
 `GRCh38_full_analysis_set_plus_decoy_hla`.
+
+An edition is the reference a file's coordinates refer to, not an aligner's
+index. DRAGEN's graph references add population haplotypes to the hash table
+only, and write their output against the linear reference, so DRAGEN's linear
+and graph builds are one edition (`hs38dh-dragen-alt-masked` for the DRAGEN 3.x
+mask).
 
 ## Books
 

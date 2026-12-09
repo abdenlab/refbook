@@ -49,18 +49,25 @@ pub struct IdentifyTables {
     names: HashMap<String, BTreeSet<String>>,
     of_root: HashMap<String, Vec<usize>>,
     uses: HashMap<String, Vec<(String, String)>>,
+    /// Each stored sequence's derivations, by index: (root, operations).
+    derived: HashMap<usize, Vec<(String, Vec<String>)>>,
 }
 
 impl IdentifyTables {
     /// `stored`: the sequence store. `roots`: (root_id, length) of every
     /// root. `aliases`: (root_id, alias) in any namespace. `manifests`:
-    /// (edition, name, SQ. digest) of every edition's sequences; their names
-    /// name roots too.
+    /// (edition, name, SQ. digest, root_id) of every edition's sequences: each
+    /// name names the root its edition makes the sequence from, which need not
+    /// be the store's root for it (DRAGEN masks whole HLA alleles, so alleles
+    /// of one length share a sequence of N), and the sequence is that root's.
+    /// `derivations`: (SQ. digest, root_id, operations), every known way to
+    /// make each stored sequence (derivations.parquet).
     pub fn new(
         stored: Vec<Stored>,
         roots: Vec<(String, u64)>,
         aliases: Vec<(String, String)>,
-        manifests: Vec<(String, String, String)>,
+        manifests: Vec<(String, String, String, String)>,
+        derivations: Vec<(String, String, Vec<String>)>,
     ) -> Self {
         let by_sq = stored
             .iter()
@@ -88,10 +95,23 @@ impl IdentifyTables {
             names,
             of_root,
             uses: HashMap::new(),
+            derived: HashMap::new(),
         };
-        for (edition, name, sq) in manifests {
+        for (sq, root, operations) in derivations {
             if let Some(&i) = t.by_sq.get(&sq) {
-                let root = t.stored[i].root_id.clone();
+                let of = t.of_root.entry(root.clone()).or_default();
+                if !of.contains(&i) {
+                    of.push(i);
+                }
+                t.derived.entry(i).or_default().push((root, operations));
+            }
+        }
+        for (edition, name, sq, root) in manifests {
+            if let Some(&i) = t.by_sq.get(&sq) {
+                let of = t.of_root.entry(root.clone()).or_default();
+                if !of.contains(&i) {
+                    of.push(i);
+                }
                 t.names.entry(name.clone()).or_default().insert(root);
                 t.uses.entry(sq).or_default().push((edition, name));
             }
@@ -217,16 +237,36 @@ pub fn identify_entry(e: &Entry, t: &IdentifyTables) -> Identity {
         if e.length.is_some_and(|l| l != s.length) {
             notes.push(Note::LengthDiffers { expected: s.length });
         }
-        if !named.is_empty() && !named.contains(&s.root_id) {
-            notes.push(Note::NameOfOtherRoots { roots: named });
+        // The name may name any root the sequence is made from, not only the
+        // store's: alleles DRAGEN masks whole share a sequence of N. Where it
+        // names one such root other than the store's, that root is the answer,
+        // made by its own derivation (the fewest operations, if several).
+        let makes = |r: &String| t.of_root.get(r).is_some_and(|of| of.contains(&i));
+        let makers: Vec<&String> = named.iter().filter(|r| makes(r)).collect();
+        if !named.is_empty() && makers.is_empty() {
+            notes.push(Note::NameOfOtherRoots {
+                roots: named.clone(),
+            });
         }
+        let (root, operations) = match makers.as_slice() {
+            [r] if **r != s.root_id => t
+                .derived
+                .get(&i)
+                .into_iter()
+                .flatten()
+                .filter(|(dr, _)| dr == *r)
+                .min_by_key(|(_, ops)| ops.len())
+                .map(|(dr, ops)| (dr.clone(), ops.clone()))
+                .unwrap_or_else(|| (s.root_id.clone(), s.operations.clone())),
+            _ => (s.root_id.clone(), s.operations.clone()),
+        };
         return Identity {
             evidence: Evidence::Digest,
             sequence: Some(s.sq.clone()),
             md5: Some(s.md5.clone()),
             length: Some(s.length),
-            root_id: Some(s.root_id.clone()),
-            operations: Some(s.operations.clone()),
+            root_id: Some(root),
+            operations: Some(operations),
             cognates: vec![],
             editions: uses_of(t, &s.sq).collect(),
             notes,
@@ -340,11 +380,12 @@ mod tests {
                 s("R2", "X_HAP1"),
             ],
             vec![
-                ("hg".into(), "chr1".into(), "SQ.r1n".into()),
-                ("grc".into(), "chr1".into(), "SQ.r1".into()),
-                ("ens".into(), "1".into(), "SQ.r1".into()),
-                ("grc".into(), "chrX".into(), "SQ.r2".into()),
+                ("hg".into(), "chr1".into(), "SQ.r1n".into(), "R1".into()),
+                ("grc".into(), "chr1".into(), "SQ.r1".into(), "R1".into()),
+                ("ens".into(), "1".into(), "SQ.r1".into(), "R1".into()),
+                ("grc".into(), "chrX".into(), "SQ.r2".into(), "R2".into()),
             ],
+            vec![],
         )
     }
 
@@ -493,5 +534,63 @@ mod tests {
         assert!(id.notes.is_empty());
         let root = identify_entry(&entry(Some("X_HAP1"), Some(50), None), &t);
         assert_eq!(root.cognates, vec!["SQ.r2"]);
+    }
+
+    #[test]
+    fn a_sequence_made_from_two_roots_names_each_its_own() {
+        // Two alleles of one length, wholly masked: one sequence of N, stored
+        // under A1, made from A2 too. Each edition's name names its own root.
+        let st = |sq: &str, md5: &str, root: &str, ops: &[&str]| Stored {
+            sq: sq.into(),
+            md5: md5.into(),
+            length: 10,
+            root_id: root.into(),
+            operations: ops.iter().map(|o| o.to_string()).collect(),
+        };
+        let m = |f: &str, n: &str, sq: &str, r: &str| (f.into(), n.into(), sq.into(), r.into());
+        let t = IdentifyTables::new(
+            vec![
+                st("SQ.a1", "a1", "A1", &[]),
+                st("SQ.a2", "a2", "A2", &[]),
+                st("SQ.n", "nn", "A1", &["mask"]),
+            ],
+            vec![("A1".into(), 10), ("A2".into(), 10)],
+            vec![],
+            vec![
+                m("plain", "HLA-A1", "SQ.a1", "A1"),
+                m("plain", "HLA-A2", "SQ.a2", "A2"),
+                m("masked", "HLA-A1", "SQ.n", "A1"),
+                m("masked", "HLA-A2", "SQ.n", "A2"),
+            ],
+            vec![
+                ("SQ.n".into(), "A1".into(), vec!["mask".into()]),
+                ("SQ.n".into(), "A2".into(), vec!["mask".into()]),
+            ],
+        );
+        let id = identify_entry(&entry(Some("HLA-A2"), Some(10), None), &t);
+        assert_eq!(id.evidence, Evidence::NameAndLength);
+        assert_eq!(id.root_id.as_deref(), Some("A2"));
+        assert_eq!(id.cognates, vec!["SQ.a2", "SQ.n"]);
+        assert!(id.notes.is_empty());
+        // By digest: the root the name gives, by its own derivation; without
+        // a name, the store's.
+        let by_md5 = Entry {
+            md5: Some("nn".into()),
+            ..entry(Some("HLA-A2"), Some(10), None)
+        };
+        let id = identify_entry(&by_md5, &t);
+        assert_eq!(id.root_id.as_deref(), Some("A2"));
+        assert_eq!(id.operations, Some(vec!["mask".to_string()]));
+        assert!(id.notes.is_empty());
+        let unnamed = identify_entry(&entry(None, None, Some("nn")), &t);
+        assert_eq!(unnamed.root_id.as_deref(), Some("A1"));
+        let other = Entry {
+            md5: Some("a1".into()),
+            ..entry(Some("HLA-A2"), Some(10), None)
+        };
+        assert!(matches!(
+            identify_entry(&other, &t).notes.as_slice(),
+            [Note::NameOfOtherRoots { .. }]
+        ));
     }
 }

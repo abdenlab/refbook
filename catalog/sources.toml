@@ -173,6 +173,24 @@ base = "storage.googleapis.com/gcp-public-data--broad-references/hg38/v0"
 files = ["Homo_sapiens_assembly38.dict", "Homo_sapiens_assembly38.fasta.fai", "Homo_sapiens_assembly38.fasta"]
 
 [[source]]
+name = "DRAGMAP"
+roles = ["input"]
+note = """Illumina's DRAGMAP (the open-source DRAGEN mapper) at release 1.3.0: hg38_alt_mask.bed, the spans DRAGEN's
+hg38 alt-masked references write as N (all 261 alts and 525 HLA alleles of hs38DH; the mask DRAGEN 3.x loads).
+Byte-identical to the copy in Broad's dragen_reference/. DRAGEN 4.3+ masks with later versions (v3, v4) from
+Illumina's reference collections, which publish no masked FASTA."""
+base = "raw.githubusercontent.com/Illumina/DRAGMAP/1.3.0"
+files = ["COPYRIGHT", "README.md", "fasta_mask/hg38_alt_mask.bed"]
+
+[[source]]
+name = "Broad-hg38-dragen"
+roles = ["target"]
+note = """Broad/GATK's hg38 for DRAGEN-GATK: hs38DH with DRAGEN's alt mask (v1) written in. The .dict carries M5 per
+sequence; the FASTA (3.25 GB) and the bwa and DRAGEN indexes beside it aren't fetched."""
+base = "storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/dragen_reference"
+files = ["Homo_sapiens_assembly38_masked.dict", "Homo_sapiens_assembly38_masked.fasta.fai", "hg38_alt_mask.bed"]
+
+[[source]]
 name = "1000G-GRCh38"
 roles = ["target"]
 note = "1000 Genomes' GRCh38 reference (hs38DH): metadata only, its .dict checked."

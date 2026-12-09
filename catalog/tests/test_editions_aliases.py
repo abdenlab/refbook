@@ -113,3 +113,23 @@ def test_reproduction_is_order_free_and_checks_every_digest_it_has():
     obs[1]["defline_ac"] = "Z.1"
     assert engine.compare(got, obs) == ["a: root A.1 != AC:Z.1"]
     assert "names only in the recipe" in engine.compare(got, obs[:1])[0]
+
+
+def test_the_engine_derives_an_external_root_from_its_source_file(tmp_path, monkeypatch):
+    from refbook import refget
+    monkeypatch.setenv("REFBOOK_RAW", str(tmp_path))
+    gen = tmp_path / "example.org" / "A_gen.fasta"
+    gen.parent.mkdir()
+    gen.write_text(">HLA:HLA00001 A*01:01 8 bp\nacgtACGT\n")
+    md5 = refget.digests(b"ACGTACGT")[0]
+    e = {"root_id": "IMGT:HLA00001", "accession": "HLA00001", "name": "A*01:01", "md5": md5,
+         "source": "https://example.org/A_gen.fasta"}
+    t = {"external_by_id": {e["root_id"]: e}, "derived": {}, "blocks": None}
+    assert engine.bases_of(t, "IMGT:HLA00001") == b"ACGTACGT"
+    assert engine._derived(t, "IMGT:HLA00001", ((2, 6),), False, None) == refget.digests(b"ACNNNNGT")
+    assert engine.derivative_digests(t, "IMGT:HLA00001", ((2, 6),), ()) == refget.digests(b"ACNNNNGT")
+    engine._external_file.cache_clear()
+    gen.write_text(">HLA:HLA00001 A*01:01 8 bp\nACGTACGA\n")
+    with pytest.raises(Refused, match="don't match its MD5"):
+        engine.external_bases(e)
+    engine._external_file.cache_clear()

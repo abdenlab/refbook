@@ -207,7 +207,9 @@ export interface IdentifyInput {
   /** aliases.parquet rows. */
   aliases: { root_id: string; alias: string }[];
   /** manifests.parquet rows. */
-  manifests: { edition: string; name: string; sha512t24u: string }[];
+  manifests: { edition: string; name: string; sha512t24u: string; root_id: string }[];
+  /** derivations.parquet rows: every way to make each sequence (optional). */
+  derivations?: { sha512t24u: string; root_id: string; operations: string[] }[];
 }
 
 export const IdentifyTables = core.IdentifyTables;

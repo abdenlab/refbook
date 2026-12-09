@@ -108,7 +108,7 @@ test("identify: each entry on its own evidence", () => {
     ],
     roots: [{ root_id: "R1", length: 100 }],
     aliases: [{ root_id: "R1", alias: "chr1" }],
-    manifests: [{ edition: "hg", name: "chr1", sha512t24u: "SQ.r1n" }],
+    manifests: [{ edition: "hg", name: "chr1", sha512t24u: "SQ.r1n", root_id: "R1" }],
   });
   const [byDigest, byName, wrong, unknown] = rb.identifySequences(
     [{ md5: "AB" }, { name: "chr1", length: 100 }, { name: "chr1", length: 7 }, { name: "x" }], t);

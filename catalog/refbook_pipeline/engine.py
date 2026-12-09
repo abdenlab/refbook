@@ -10,7 +10,8 @@ A recipe (catalog/books/<book>/recipes/*.json) is data:
            "placed_on": [...] only roots placed, if at all, on those parent types: layer_placements.parent_type,
            and with "exclude": [...] without those members, each one of the assembly's: e.g. its mitochondrion),
            {"roots": [...]} (roots in no assembly, e.g. EBV) or {"collection": ..., "groups": [...]} (external
-           roots, roots_external.parquet, in their collection's rank order; never materialized)
+           roots, roots_external.parquet, in their collection's rank order: never hosted, so a mask is the only
+           operation one may take, and deriving it reads the root's source file in raw/)
 - mask     [{"layer": <name>, "with": "N"}]: hard-mask the spans of layer_<name> that fall on selected roots
 - alphabet {"iupac": "N"}: replace every IUPAC code (layer_iupac) with N
 - pad      {"roles": [...]}: lay each selected member with one of the roles into its parent's coordinates, N-padded
@@ -39,7 +40,8 @@ import pyarrow.parquet as pq
 from refbook import _core, refget
 from refbook.blocks import row_groups_by_root
 
-from . import Refused
+from . import Refused, layout
+from .external import parse_header, read_fasta
 
 IUPAC_TO_N = "iupac_to_n"
 PAD = "pad"
@@ -58,6 +60,34 @@ def root_bases(blocks: Path, acc: str) -> bytes:
     f, groups = _blocks(blocks)
     t = f.read_row_groups(groups[acc], columns=["start", "bases"])
     return b"".join(b.encode() for _, b in sorted(zip(t["start"].to_pylist(), t["bases"].to_pylist())))
+
+
+@functools.cache
+def _external_file(path: Path) -> dict[tuple[str, str], bytes]:
+    """(IMGT accession, allele name) -> uppercase bases, from an external root's source file in raw/."""
+    out = {}
+    for header, seq in read_fasta(path):
+        acc, allele, _ = parse_header(header)
+        out.setdefault((acc, allele), seq.upper())
+    return out
+
+
+def external_bases(e: dict) -> bytes:
+    """An external root's bases (a roots_external row), from its source file in raw/ (the URL's path there),
+    checked against the root's MD5."""
+    path = layout.raw_dir() / e["source"].split("://", 1)[1]
+    seq = _external_file(path).get((e["accession"], e["name"]))
+    if seq is None:
+        raise Refused(f"{e['root_id']}: {e['accession']} {e['name']} not in {path}")
+    if refget.digests(seq)[0] != e["md5"]:
+        raise Refused(f"{e['root_id']}: the bases in {path} don't match its MD5")
+    return seq
+
+
+def bases_of(t: dict, acc: str) -> bytes:
+    """A root's bases: a hosted root's from root_blocks, an external root's from its source file."""
+    e = t["external_by_id"].get(acc)
+    return external_bases(e) if e else root_bases(t["blocks"], acc)
 
 
 COMPLEMENT = bytes.maketrans(b"ACGTRYKMBVDHacgtrykmbvdh", b"TGCAYRMKVBHDtgcayrmkvbhd")
@@ -81,16 +111,25 @@ def apply_operations(bases: bytes, spans: list[tuple[int, int]], positions: list
     return bytes(out)
 
 
-@functools.cache
-def derivative_digests(blocks: Path, acc: str, spans: tuple, positions: tuple,
+def derivative_digests(t: dict, acc: str, spans: tuple, positions: tuple,
                        padding: tuple | None = None) -> tuple[str, str]:
-    """Digests of a root after operations, by the Python apply_operations. Cached: editions share derivatives."""
-    return refget.digests(apply_operations(root_bases(blocks, acc), spans, positions, padding))
+    """Digests of a root after operations, by the Python apply_operations (`t` from load_tables gives its bases).
+    Cached in `t`: editions share derivatives."""
+    key = ("python", acc, spans, positions, padding)
+    if key not in t["derived"]:
+        t["derived"][key] = refget.digests(apply_operations(bases_of(t, acc), spans, positions, padding))
+    return t["derived"][key]
 
 
-@functools.cache
-def _derived(blocks: Path, acc: str, spans: tuple, to_n: bool, padding: tuple | None) -> tuple[str, str]:
-    b = _core.apply_operations(root_bases(blocks, acc), 0, list(spans), to_n)
+def _derived(t: dict, acc: str, spans: tuple, to_n: bool, padding: tuple | None) -> tuple[str, str]:
+    key = (acc, spans, to_n, padding)
+    if key not in t["derived"]:
+        t["derived"][key] = _derive(bases_of(t, acc), spans, to_n, padding)
+    return t["derived"][key]
+
+
+def _derive(bases: bytes, spans: tuple, to_n: bool, padding: tuple | None) -> tuple[str, str]:
+    b = _core.apply_operations(bases, 0, list(spans), to_n)
     if padding:
         b = _core.pad(b, 0, sum(padding[:3]), padding)
     return refget.digests(b)
@@ -125,7 +164,7 @@ def run(recipe: dict, t: dict) -> list[dict]:
         padding = padding_of(t, acc, ops)
         if ops:
             spans = tuple(s for op in ops if op not in (IUPAC_TO_N, *LAYOUT) for s in t["spans"][op].get(acc, ()))
-            md5, sq = _derived(t["blocks"], acc, spans, IUPAC_TO_N in ops, padding)
+            md5, sq = _derived(t, acc, spans, IUPAC_TO_N in ops, padding)
         out.append({"target": recipe["target"], "name": name, "root_id": acc, "operations": ops,
                     "length": sum(padding[:3]) if padding else r["length"], "md5": md5, "sha512t24u": sq})
     return out
@@ -198,7 +237,8 @@ def load_tables(paths: dict[str, Path], recipes: list[dict], book: str | None = 
         placements=[(acc, p) for acc, ps in parent_types.items() for p in sorted(ps)],
         padding=[(acc, p["revised"], p["orientation"] == "-") for acc, p in padding.items()])
     return {"members": members, "roots": roots, "spans": spans, "iupac": iupac, "external": external,
-            "parent_types": parent_types, "padding": padding, "compiler": compiler, "blocks": paths["root_blocks"]}
+            "parent_types": parent_types, "padding": padding, "compiler": compiler, "blocks": paths["root_blocks"],
+            "external_by_id": {e["root_id"]: e for e in external}, "derived": {}}
 
 
 def table_paths(published: dict[str, Path], recipes: list[dict]) -> dict[str, Path]:

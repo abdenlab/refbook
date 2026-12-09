@@ -59,14 +59,20 @@ def observed(target: str) -> list[dict]:
     return pq.read_table(observed_path(target)).to_pylist()
 
 
+# GRCh38 targets cataloged since release 0.1.0: no golden rows.
+ADDED_SINCE = {"Broad_Homo_sapiens_assembly38_masked"}
+
+
 def test_recipes_give_the_release_target_sequences(reproduced):
     """The recipes, in each target's observed order, give the release's rows."""
     engine, _, _, outputs = reproduced
     want = {}
     for row in golden("flavor_sequences.parquet"):
         want.setdefault(row["target"], []).append(row)
-    assert set(outputs) == set(want)
+    assert set(outputs) == set(want) | ADDED_SINCE
     for target, rows in outputs.items():
+        if target in ADDED_SINCE:
+            continue
         assert engine.in_observed_order(rows, observed(target)) == sorted(
             want[target], key=lambda r: r["position"]), target
 

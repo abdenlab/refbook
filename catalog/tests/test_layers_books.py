@@ -114,6 +114,13 @@ def test_a_book_names_only_declared_sources(tmp_path):
     ('name = "t"\nreleases = ["B"]\nsources = ["A"]\n', "releases not among its sources"),
     ('name = "t"\nsources = ["A"]\n[hardmask_grc]\nsource = "B"\nfile = "x"\npar_root = "Y.1"\n',
      "hardmask_grc's source"),
+    ('name = "t"\nsources = ["A"]\n[[bed_masks]]\nlayer = "m"\nsource = "A"\nfile = "x"\nwhy = "w"\n',
+     "a BED mask has"),
+    ('name = "t"\nsources = ["A"]\n[[bed_masks]]\nlayer = "m"\nsource = "B"\nfile = "x"\nnames = "T"\nwhy = "w"\n',
+     "its source is not among"),
+    (('name = "t"\nsources = ["A"]\n[[bed_masks]]\nlayer = "m"\nsource = "A"\nfile = "x"\nnames = "T"\nwhy = "w"\n'
+      '[[derived_masks]]\nlayer = "m"\nsource = "A"\nfile = "y"\nchromosomes = ["c"]\nwhy = "w"\n'),
+     "declared twice"),
 ])
 def test_a_book_declaration_refuses(tmp_path, toml, match):
     with pytest.raises(Refused, match=match):
@@ -205,6 +212,22 @@ def test_a_derived_mask_reads_the_file_and_takes_labels_that_tile_it(tmp_path):
     bed = tmp_path / "l.bed"
     bed.write_text("# a comment\n#chrom\tstart\tend\tname\nc1\t4\t6\trdna\nc1\t2\t4\tdj\n")
     assert layers.read_labels(bed) == {"c1": [(2, 4, "dj"), (4, 6, "rdna")]}
+
+
+def test_a_bed_mask_names_sequences_as_an_edition_does(tmp_path):
+    bed = tmp_path / "m.bed"
+    names, length = {"chr1": "C.1", "HLA-A*01:01": "IMGT:H1"}, {"C.1": 100, "IMGT:H1": 30}
+    bed.write_text("track name=m\nHLA-A*01:01\t0\t30\nchr1\t50\t60\nchr1\t10\t20\nchr1\t20\t30\n")
+    t = layers.build_bed_mask(bed, "u", names, length).to_pylist()
+    assert [(r["root_id"], r["start"], r["end"]) for r in t] == [
+        ("C.1", 10, 20), ("C.1", 20, 30), ("C.1", 50, 60), ("IMGT:H1", 0, 30)]
+    assert {(r["name"], r["derived_from"], r["labels_from"]) for r in t} == {(None, "u", None)}
+    for rows, match in [("chr2\t0\t5\n", "not a sequence of the edition"),
+                        ("chr1\t90\t101\n", "outside its 100 bp"), ("chr1\t5\t5\n", "empty"),
+                        ("chr1\t0\t10\nchr1\t9\t12\n", "overlap at 9")]:
+        bed.write_text(rows)
+        with pytest.raises(Refused, match=match):
+            layers.build_bed_mask(bed, "u", names, length)
 
 
 def test_padding_takes_the_latest_placement_and_marks_revised_ones():

@@ -18,7 +18,9 @@
                        when it masks only the PARs
 - layer_<derived mask> spans a published masked file writes as N where the root has bases, read from the file
                        itself where no file gives them (T2T's DJ/rDNA/PHR analysis sets: build_derived_mask),
-                       named where another source names them (a BED in the book, which must tile them exactly)
+                       named where another source names them (a BED in the book, which must tile them exactly),
+                       or read from a published BED of them, by an edition's names (DRAGEN's alt mask:
+                       build_bed_mask)
 - layer_padding        each alt scaffold's and patch's placement in the latest release that places it, and its
                        parent's length: what the `pad` operation (N-padding into the parent's coordinates) reads
 
@@ -30,6 +32,7 @@ accepted and why) for the record.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -422,6 +425,11 @@ def label_spans(spans: list[tuple[int, int]], labels: list[tuple[int, int, str]]
     return labels
 
 
+# A mask layer read from a published file: derived masks and BED masks.
+MASK_SCHEMA = pa.schema([("root_id", pa.string()), ("start", pa.int64()), ("end", pa.int64()), ("name", pa.string()),
+                         ("derived_from", pa.string()), ("labels_from", pa.string())])
+
+
 def build_derived_mask(path: Path, url: str, roots: dict[str, str], root_bases,
                        labels: dict[str, list[tuple[int, int, str]]] | None = None, labels_from: str = "") -> pa.Table:
     """A mask layer read from a published masked FASTA, for the publishers who give no BED of what they masked:
@@ -463,9 +471,34 @@ def build_derived_mask(path: Path, url: str, roots: dict[str, str], root_bases,
         for a, b, label in named:
             for k, v in zip(cols, (root, a, b, label, url, labels_from if labels is not None else None)):
                 cols[k].append(v)
-    return pa.table(cols, schema=pa.schema([("root_id", pa.string()), ("start", pa.int64()), ("end", pa.int64()),
-                                            ("name", pa.string()), ("derived_from", pa.string()),
-                                            ("labels_from", pa.string())]))
+    return pa.table(cols, schema=MASK_SCHEMA)
+
+
+def build_bed_mask(path: Path, url: str, roots: dict[str, str], length: dict[str, int]) -> pa.Table:
+    """A mask layer from a published BED (chrom, start, end; 0-based half-open; '#', track and browser lines
+    skipped) of the spans a file writes as N, by the sequence names of the edition it masks (`roots`: name -> root
+    ID). Refuses a name the edition doesn't have, an empty span or one past its root's end, and spans that overlap.
+    The derived masks' schema: `name` and `labels_from` are null, `derived_from` is the BED's URL."""
+    spans: dict[str, list[tuple[int, int]]] = {}
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.startswith(("#", "track", "browser")):
+            continue
+        chrom, start, end = line.split("\t")[:3]
+        if chrom not in roots:
+            raise Refused(f"{path.name}: {chrom} is not a sequence of the edition it masks")
+        root, s, e = roots[chrom], int(start), int(end)
+        if not 0 <= s < e <= length[root]:
+            raise Refused(f"{path.name}: {chrom} {s}-{e} is empty or outside its {length[root]} bp")
+        spans.setdefault(root, []).append((s, e))
+    rows = []
+    for root in sorted(spans):
+        ordered = sorted(spans[root])
+        for (_, e0), (s1, _) in itertools.pairwise(ordered):
+            if s1 < e0:
+                raise Refused(f"{path.name}: spans on {root} overlap at {s1}")
+        rows += [{"root_id": root, "start": s, "end": e, "name": None, "derived_from": url, "labels_from": None}
+                 for s, e in ordered]
+    return pa.Table.from_pylist(rows, schema=MASK_SCHEMA)
 
 
 def build_padding(placements: pa.Table, length: dict[str, int]) -> pa.Table:
