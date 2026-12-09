@@ -234,17 +234,23 @@ class Catalog:
             return pq.ParquetFile(self.blocks_http)
         return pq.ParquetFile(self._local("root_blocks.parquet"))
 
-    def how(self, sq: str) -> str:
-        """How a known sequence is made from its root, in words."""
-        ways = []
-        for d in self.derivations.get(sq, []):
+    def how(self, sq: str, root: str | None = None) -> str:
+        """How a known sequence is made from its root, in words: from `root`, if given and the sequence is made
+        from it (a sequence can be made from several: alleles DRAGEN masks whole share a sequence of N); each
+        distinct way once."""
+        ways = self.derivations.get(sq, [])
+        ways = [d for d in ways if d["root_id"] == root] or ways
+        words = []
+        for d in ways:
             if d["operations"]:
-                ways.append(" + ".join(OPERATIONS.get(o, o) for o in d["operations"]))
+                w = " + ".join(OPERATIONS.get(o, o) for o in d["operations"])
             elif d["root_id"] in self.external:
-                ways.append(f"as released ({self.external[d['root_id']]['collection']})")
+                w = f"as released ({self.external[d['root_id']]['collection']})"
             else:
-                ways.append("as submitted (INSDC)")
-        return " or ".join(ways) or "unknown"
+                w = "as submitted (INSDC)"
+            if w not in words:
+                words.append(w)
+        return " or ".join(words) or "unknown"
 
     def editions_with(self, sq: str) -> list[str]:
         """The cataloged editions containing a sequence."""

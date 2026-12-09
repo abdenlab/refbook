@@ -186,6 +186,39 @@ def test_exact_dict_and_seqcol(cat, tmp_path):
 
 
 @needs_catalog
+def test_the_dragen_masked_dict(cat, tmp_path):
+    """Broad's .dict of DRAGEN's alt-masked hg38 (hg38/v0/dragen_reference, as published): by its MD5s, exactly
+    the DRAGEN edition, and hs38DH with 786 sequences masked. By names and lengths alone, the two can't be told
+    apart, and the output says how they differ."""
+    from refbook.identify import describe, identify
+    h = read_header(FIXTURES / "broad_Homo_sapiens_assembly38_masked.dict.gz")
+    res = identify(h, cat)
+    assert [(c.edition, c.verdict) for c in res.best] == [("hs38dh-dragen-alt-masked", "exact")]
+    assert res.best[0].in_order_of == ["Broad_Homo_sapiens_assembly38_masked"]
+    assert res.seqcol_matches == ["Broad_Homo_sapiens_assembly38_masked"] and not res.unknown
+    hs38dh = next(c for c in res.ranked if c.edition == "hs38dh")
+    assert hs38dh.verdict == "partial" and len(hs38dh.different_bases) == 786
+    assert describe(hs38dh, cat)[0].endswith(
+        "a different version of the same sequence: header has it DRAGEN alt mask (v1), hs38dh has it as submitted "
+        "(INSDC); as in hs38dh-dragen-alt-masked")
+    # A wholly masked allele: a sequence of N other alleles of its length share, named as its own allele, masked.
+    allele = next(s.root_id for s in cat.manifests["hs38dh"] if s.name == "HLA-C*01:02:29")
+    i = dict(zip((e.name for e in h.entries), res.identities))["HLA-C*01:02:29"]
+    assert len({d["root_id"] for d in cat.derivations[i["sequence"]]}) > 1
+    assert (i["evidence"], i["root_id"], i["operations"], i["notes"]) == (
+        "digest", allele, ["dragen_alt_mask_v1"], [])
+
+    sizes = tmp_path / "masked.chrom.sizes"
+    sizes.write_text("".join(f"{e.name}\t{e.length}\n" for e in h.entries))
+    res = run(sizes, cat)
+    assert [(c.edition, c.verdict) for c in res.best] == [
+        ("hs38dh", "consistent"), ("hs38dh-dragen-alt-masked", "consistent")]
+    assert res.ambiguity == [(
+        "hs38dh-dragen-alt-masked vs hs38dh: 786 sequences differ in bases (525: DRAGEN alt mask (v1) vs as "
+        "released (IMGT/HLA 3.18.0); 261: DRAGEN alt mask (v1) vs as submitted (INSDC))")]
+
+
+@needs_catalog
 def test_consistent_without_md5_explains_ambiguity(cat):
     res = run(FIXTURES / "giab_HG002_GRCh38_v4.2.1.vcf", cat)
     assert res.best[0].verdict == "consistent"

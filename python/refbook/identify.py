@@ -163,7 +163,7 @@ def _base_differences(a: str, b: str, cat: Catalog) -> str | None:
     diff = [r for r in sb if r in sa and sa[r] != sb[r]]
     if not diff:
         return None
-    hows = Counter(f"{cat.how(sa[r])} vs {cat.how(sb[r])}" for r in diff)
+    hows = Counter(f"{cat.how(sa[r], r)} vs {cat.how(sb[r], r)}" for r in diff)
     return f"{len(diff)} sequences differ in bases (" + "; ".join(f"{n}: {h}" for h, n in hows.items()) + ")"
 
 
@@ -192,7 +192,7 @@ def identify(header: Header, cat: Catalog) -> Result:
     ambiguity = []
     consistent = [c.edition for c in best if c.verdict == "consistent"]
     for other in consistent[1:]:
-        d = _base_differences(consistent[0], other, cat)
+        d = _base_differences(other, consistent[0], cat)
         if d:
             ambiguity.append(f"{other} vs {consistent[0]}: {d}")
     return Result(header, best, ranked, known, unknown, digest, matches, ambiguity, ids)
@@ -225,8 +225,8 @@ def describe(c: Comparison, cat: Catalog, limit: int = 3) -> list[str]:
         if sq is not None and i["root_id"] == s.root_id:
             seen = cat.editions_with(sq)
             where = f"; as in {', '.join(seen[:2])}" if seen else ""
-            out.append(f"{e.name}: a different version of the same sequence: header has it {cat.how(sq)}, "
-                       f"{c.edition} has it {cat.how(s.sha512t24u)}{where}")
+            out.append(f"{e.name}: a different version of the same sequence: header has it {cat.how(sq, s.root_id)}, "
+                       f"{c.edition} has it {cat.how(s.sha512t24u, s.root_id)}{where}")
         else:
             out.append(f"{e.name}: different bases (header digest {e.md5 or e.sq} is not a version of "
                        f"{s.root_id} we know)")

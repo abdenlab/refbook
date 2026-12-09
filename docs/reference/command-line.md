@@ -53,7 +53,7 @@ $ refbook identify HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz
 HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz
   vcf, 195 sequences, without digests
   CONSISTENT (names and lengths; no digests to check bases): grch38-no-alt, hg38-analysis-set
-    hg38-analysis-set vs grch38-no-alt: 14 sequences differ in bases (12: as submitted (INSDC) vs IUPAC -> N; 2: GRC hard-mask vs GRC hard-mask + IUPAC -> N)
+    hg38-analysis-set vs grch38-no-alt: 14 sequences differ in bases (12: IUPAC -> N vs as submitted (INSDC); 2: GRC hard-mask + IUPAC -> N vs GRC hard-mask)
     grch38-no-alt: in the order of GRC GCA_000001405.15_GRCh38_no_alt_analysis_set; Illumina iGenomes NCBI/GRCh38
     hg38-analysis-set: in the order of Illumina iGenomes UCSC/hg38; UCSC hg38.analysisSet
 ```

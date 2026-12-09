@@ -88,7 +88,7 @@ def _identity(i: dict, cat: Catalog) -> str:
     notes = "; ".join(n["kind"].replace("_", " ") + (f" {n['expected']:,}" if "expected" in n else "")
                       + (f" ({', '.join(n['roots'][:3])})" if "roots" in n else "") for n in i["notes"])
     if i["evidence"] == "digest":
-        what = f"{i['root_id']} {cat.how(i['sequence'])}, in {len({u['edition'] for u in i['editions']})} editions"
+        what = f"{i['root_id']} {cat.how(i['sequence'], i['root_id'])}, in {len({u['edition'] for u in i['editions']})} editions"
     elif i["root_id"]:
         what = (f"{i['root_id']} (by {i['evidence'].replace('_', ' ')}), "
                 f"one of {len(i['cognates'])} cataloged versions" if i["cognates"] else
