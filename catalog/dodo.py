@@ -661,7 +661,11 @@ def task_bed_masks():
                     t = engine.load_tables(paths, [recipe], book.name)
                     names = {name: root for name, root, _ in engine.compile(recipe, t)}
                     length = {acc: r["length"] for acc, r in t["roots"].items()}
-                    table = layers.build_bed_mask(bed, sources.url_of(bed.relative_to(RAW).as_posix()), names, length)
+                    url = sources.url_of(bed.relative_to(RAW).as_posix())
+                    member = m.get("member")
+                    text = layers.bed_text(bed, member)
+                    table = layers.build_bed_mask(text, member or bed.name, url + (f"#{member}" if member else ""),
+                                                  names, length)
                     pq.write_table(table, tmp / f"layer_{m['layer']}.parquet", compression="zstd")
                     print(f"layer_{m['layer']}: {table.num_rows} spans on {len(set(table['root_id'].to_pylist()))} "
                           f"roots, {sum(e - s for s, e in zip(table['start'].to_pylist(), table['end'].to_pylist()))} bp")

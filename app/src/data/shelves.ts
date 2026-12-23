@@ -82,7 +82,8 @@ const LAYOUT_NOTE: [string, string] = ["Laid out", "As submitted, or laid out in
 
 export const SHELVES: Record<string, Shelf> = {
   grch38: {
-    masks: [{ layer: "hardmask_grc", label: "GRC hard-mask" }, { layer: "dragen_alt_mask_v1", label: "DRAGEN alt mask (v1)" }],
+    masks: [{ layer: "hardmask_grc", label: "GRC hard-mask" }, { layer: "dragen_alt_mask_v1", label: "DRAGEN alt mask (v1)" },
+      { layer: "dragen_ht_mask_v3", label: "DRAGEN mask (v3)" }, { layer: "dragen_ht_mask_v4", label: "DRAGEN mask (v4)" }],
     extras: [EXTRAS.ebv, EXTRAS.hs38d1, EXTRAS.hla],
     guide: [
       COMPLETE_PRIMARY, EBV_GOAL,
@@ -97,7 +98,7 @@ export const SHELVES: Record<string, Shelf> = {
         "Apply the GRC hard-mask: PAR regions on chrY (chrX keeps them), and duplicate copies of centromeric and acrocentric arrays on chr5, 14, 19, 21 and 22",
         "hardmask_grc"),
       maskGoal("Match hs38DH shape without ALT-aware alignment",
-        "Use all of hs38DH's sequences but write N over its alt scaffolds and HLA alleles (wholly or in part) so that their reads map to the primary assembly. DRAGEN does this inside its aligner; as a FASTA, this is Broad's reference for DRAGEN-GATK.",
+        "Use all of hs38DH's sequences but write N over its alt scaffolds and HLA alleles (wholly or in part) so that their reads map to the primary assembly. DRAGEN does this inside its aligner. Broad publishes this as a reference for DRAGEN-GATK.",
         "dragen_alt_mask_v1"),
       iupacGoal("GRCh38"),
     ],
@@ -119,6 +120,7 @@ export const SHELVES: Record<string, Shelf> = {
       ["Bases", [
         ["GRC hard-mask", "The spans the GRC replaces with N in its analysis sets: duplicated centromeric and WGS arrays on chromosomes 5, 14, 19, 21 and 22, and the pseudoautosomal regions on chrY."],
         ["DRAGEN alt mask (v1)", "Illumina's hg38_alt_mask.bed (from DRAGMAP): 100.7 Mb of N over all 261 alt scaffolds and 525 HLA alleles of hs38DH, 67 alts and 472 alleles wholly. Broad's masked FASTA for DRAGEN-GATK writes it in. DRAGEN itself applies a mask only inside its aligner (from 4.0, later versions of it) and writes its BAMs and CRAMs against unmasked hs38DH. Wholly masked alleles of one length become the same sequence of N."],
+        ["DRAGEN mask (v3, v4)", "The masks DRAGEN 4.3 (v3) and 4.4 and 4.5 (v4) load, from Illumina's reference collections (hg38-ht_mask_bed-v3.bed, -v4.bed). v3 reshapes v1's spans on the six MHC alts and three chr19 alts, and adds 12 regions on chr9, chr13, chr16, chr21, chrX and two unlocalized scaffolds (those of GIAB's GRC_exclusions_T2Tv2.bed) and the decoy chrUn_JTFH01000616v1_decoy whole; v4 adds the decoy chrUn_JTFH01000070v1_decoy. No FASTA is published with either written in, so no published edition matches: a recipe with one builds what DRAGEN aligns to, not a file anyone ships."],
         IUPAC_NOTE,
       ]],
     ],

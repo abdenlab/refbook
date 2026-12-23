@@ -31,7 +31,7 @@ class Book:
     agp_revisions: tuple[tuple[int, str], ...] = ()  # (release, root): AGP layouts known to change
     unstructured: tuple[str, ...] = ()       # releases with no assembly structure published anywhere (book.toml)
     derived_masks: tuple[dict, ...] = ()     # mask layers read from a published masked file (see book.toml)
-    bed_masks: tuple[dict, ...] = ()         # mask layers read from a published BED, by an edition's names
+    bed_masks: tuple[dict, ...] = ()         # mask layers read from a published BED (or one in an archive), by an edition's names
 
 
 def load(books_dir: Path, sources: dict[str, Source]) -> dict[str, Book]:
@@ -61,8 +61,9 @@ def load(books_dir: Path, sources: dict[str, Source]) -> dict[str, Book]:
             if m["source"] not in b["sources"]:
                 raise Refused(f"{b['name']}: derived mask {m['layer']}: its source is not among the book's")
         for m in b.get("bed_masks", []):
-            if set(m) != {"layer", "source", "file", "names", "why"}:
-                raise Refused(f"{b['name']}: a BED mask has layer, source, file, names and why")
+            if set(m) - {"member"} != {"layer", "source", "file", "names", "why"}:
+                raise Refused(f"{b['name']}: a BED mask has layer, source, file, names and why, and optionally "
+                              "member (the BED's path in the archive `file`)")
             if m["source"] not in b["sources"]:
                 raise Refused(f"{b['name']}: BED mask {m['layer']}: its source is not among the book's")
         layers_ = [m["layer"] for m in (*b.get("derived_masks", []), *b.get("bed_masks", []))]

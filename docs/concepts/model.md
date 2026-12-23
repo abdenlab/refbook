@@ -34,9 +34,11 @@ A **layer** annotates roots in their own coordinates (0-based, half-open): AGP
 components and gaps, where alt scaffolds and patches are placed on their
 parents, named regions (centromeres, pseudoautosomal regions), IUPAC
 positions, runs of `N`, soft-masking, and the hard-masks publishers apply
-(the GRC's, chrY's PARs, T2T's acrocentric masks, DRAGEN's alt mask). Where no
+(the GRC's, chrY's PARs, T2T's acrocentric masks, DRAGEN's alt masks). Where no
 publisher gives a mask's spans, refbook reads them from the masked files
-themselves.
+themselves. A mask layer needs no edition that uses it: DRAGEN's v3 and v4
+masks are layers a recipe can apply, but no published file has them written
+in, so no edition or target does.
 
 ## Operations
 
@@ -103,7 +105,8 @@ only, and DRAGEN applies its alt mask only inside its aligner: its BAMs and
 CRAMs declare unmasked hs38DH, mask or graph or neither, so they identify as
 `hs38dh` (checked on the 1000 Genomes DRAGEN reanalyses, 4.0 to 4.4). The
 masked edition, `hs38dh-dragen-alt-masked`, is the FASTA Broad publishes for
-DRAGEN-GATK, which other tools align against.
+DRAGEN-GATK, which other tools align against. It has DRAGEN's first mask (v1);
+the masks DRAGEN 4.3 and later load (v3, v4) are cataloged as layers only.
 
 ## Books
 

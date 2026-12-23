@@ -214,20 +214,33 @@ def test_a_derived_mask_reads_the_file_and_takes_labels_that_tile_it(tmp_path):
     assert layers.read_labels(bed) == {"c1": [(2, 4, "dj"), (4, 6, "rdna")]}
 
 
-def test_a_bed_mask_names_sequences_as_an_edition_does(tmp_path):
-    bed = tmp_path / "m.bed"
+def test_a_bed_mask_names_sequences_as_an_edition_does():
     names, length = {"chr1": "C.1", "HLA-A*01:01": "IMGT:H1"}, {"C.1": 100, "IMGT:H1": 30}
-    bed.write_text("track name=m\nHLA-A*01:01\t0\t30\nchr1\t50\t60\nchr1\t10\t20\nchr1\t20\t30\n")
-    t = layers.build_bed_mask(bed, "u", names, length).to_pylist()
+    text = "track name=m\nHLA-A*01:01\t0\t30\nchr1\t50\t60\nchr1\t10\t20\nchr1\t20\t30\n"
+    t = layers.build_bed_mask(text, "m.bed", "u", names, length).to_pylist()
     assert [(r["root_id"], r["start"], r["end"]) for r in t] == [
         ("C.1", 10, 20), ("C.1", 20, 30), ("C.1", 50, 60), ("IMGT:H1", 0, 30)]
     assert {(r["name"], r["derived_from"], r["labels_from"]) for r in t} == {(None, "u", None)}
     for rows, match in [("chr2\t0\t5\n", "not a sequence of the edition"),
                         ("chr1\t90\t101\n", "outside its 100 bp"), ("chr1\t5\t5\n", "empty"),
                         ("chr1\t0\t10\nchr1\t9\t12\n", "overlap at 9")]:
-        bed.write_text(rows)
         with pytest.raises(Refused, match=match):
-            layers.build_bed_mask(bed, "u", names, length)
+            layers.build_bed_mask(rows, "m.bed", "u", names, length)
+
+
+@pytest.mark.parametrize("mode", ["w", "w:gz"])
+def test_a_bed_is_read_from_its_archive_as_a_stream(tmp_path, mode):
+    import io
+    import tarfile
+    bed = tmp_path / "m.bed"
+    bed.write_text("chr1\t0\t5\n")
+    archive = tmp_path / "a.tar"
+    with tarfile.open(archive, mode) as tar:
+        tar.add(tmp_path / "m.bed", arcname="./coll/m.bed")
+        tar.addfile(tarfile.TarInfo("coll/d"), io.BytesIO())
+    assert layers.bed_text(bed) == layers.bed_text(archive, "coll/m.bed") == "chr1\t0\t5\n"
+    with pytest.raises(Refused, match="no member coll/n.bed"):
+        layers.bed_text(archive, "coll/n.bed")
 
 
 def test_padding_takes_the_latest_placement_and_marks_revised_ones():

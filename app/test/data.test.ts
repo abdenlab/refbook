@@ -301,7 +301,7 @@ test("every edition's recipe, compiled in the browser, is that edition", { skip 
 
 
 test("the form's edits rebuild published editions from scratch", { skip }, async () => {
-  const t = await designTables(cat, "grch38");
+  const t = await designTables(cat, "grch38", SHELVES.grch38.masks.map((m) => m.layer));
   const fs = await editions(cat);
   const shelf = SHELVES.grch38;
   const ctx = { hla: t.collections.get(edit.HLA)!, mito: "J01415.2" };
@@ -322,6 +322,8 @@ test("the form's edits rebuild published editions from scratch", { skip }, async
   assert.equal(hla.has(dh, ctx), true);
   assert.equal(is(dh), "hs38dh");
   assert.equal(is(edit.setMask(dh, "dragen_alt_mask_v1", true)), "hs38dh-dragen-alt-masked");
+  // DRAGEN's later masks are layers no published file has written in.
+  for (const v of ["dragen_ht_mask_v3", "dragen_ht_mask_v4"]) assert.equal(is(edit.setMask(dh, v, true)), null);
   // And back: each edit undoes, keeping the rest.
   assert.equal(is(edit.setHla(edit.setDecoys(dh, false), [], ctx.hla)), "grch38-full");
   assert.deepEqual(edit.hlaGroups(dh), edit.HLA_TYPING_GROUPS);

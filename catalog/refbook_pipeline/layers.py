@@ -33,6 +33,7 @@ accepted and why) for the record.
 from __future__ import annotations
 
 import itertools
+import tarfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -474,28 +475,44 @@ def build_derived_mask(path: Path, url: str, roots: dict[str, str], root_bases,
     return pa.table(cols, schema=MASK_SCHEMA)
 
 
-def build_bed_mask(path: Path, url: str, roots: dict[str, str], length: dict[str, int]) -> pa.Table:
-    """A mask layer from a published BED (chrom, start, end; 0-based half-open; '#', track and browser lines
-    skipped) of the spans a file writes as N, by the sequence names of the edition it masks (`roots`: name -> root
-    ID). Refuses a name the edition doesn't have, an empty span or one past its root's end, and spans that overlap.
-    The derived masks' schema: `name` and `labels_from` are null, `derived_from` is the BED's URL."""
+def bed_text(path: Path, member: str | None = None) -> str:
+    """A BED's text: the file, or its member `member` if the file is a tar archive (gzipped or not), read as a
+    stream, so a member of a multi-GB archive needs no extracted copy."""
+    if member is None:
+        return path.read_text()
+    with tarfile.open(path, "r|*") as tar:
+        for info in tar:
+            if info.name.removeprefix("./") == member.removeprefix("./"):
+                f = tar.extractfile(info)
+                if f is None:
+                    raise Refused(f"{path.name}: {member} is not a file")
+                return f.read().decode()
+    raise Refused(f"{path.name}: no member {member}")
+
+
+def build_bed_mask(text: str, label: str, url: str, roots: dict[str, str], length: dict[str, int]) -> pa.Table:
+    """A mask layer from a published BED's text (chrom, start, end; 0-based half-open; '#', track and browser
+    lines skipped) of the spans a file writes as N, by the sequence names of the edition it masks (`roots`: name ->
+    root ID). Refuses a name the edition doesn't have, an empty span or one past its root's end, and spans that
+    overlap. The derived masks' schema: `name` and `labels_from` are null, `derived_from` is the BED's URL (for a
+    BED in an archive, the archive's URL with the member as its fragment). `label` names the BED in refusals."""
     spans: dict[str, list[tuple[int, int]]] = {}
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         if not line.strip() or line.startswith(("#", "track", "browser")):
             continue
         chrom, start, end = line.split("\t")[:3]
         if chrom not in roots:
-            raise Refused(f"{path.name}: {chrom} is not a sequence of the edition it masks")
+            raise Refused(f"{label}: {chrom} is not a sequence of the edition it masks")
         root, s, e = roots[chrom], int(start), int(end)
         if not 0 <= s < e <= length[root]:
-            raise Refused(f"{path.name}: {chrom} {s}-{e} is empty or outside its {length[root]} bp")
+            raise Refused(f"{label}: {chrom} {s}-{e} is empty or outside its {length[root]} bp")
         spans.setdefault(root, []).append((s, e))
     rows = []
     for root in sorted(spans):
         ordered = sorted(spans[root])
         for (_, e0), (s1, _) in itertools.pairwise(ordered):
             if s1 < e0:
-                raise Refused(f"{path.name}: spans on {root} overlap at {s1}")
+                raise Refused(f"{label}: spans on {root} overlap at {s1}")
         rows += [{"root_id": root, "start": s, "end": e, "name": None, "derived_from": url, "labels_from": None}
                  for s, e in ordered]
     return pa.Table.from_pylist(rows, schema=MASK_SCHEMA)

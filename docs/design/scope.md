@@ -428,7 +428,9 @@ distribution and the library.
   identify as `hs38dh`. The masked reference is published only as Broad's
   FASTA for DRAGEN-GATK, hs38DH with DRAGMAP's `hg38_alt_mask.bed`, cataloged
   as `hs38dh-dragen-alt-masked`. The later masks DRAGEN loads (v3, v4) are
-  published as BEDs, but no file declares the sequences they make.
+  published as BEDs, inside Illumina's reference collections, but no file
+  declares the sequences they make: they are cataloged as layers, with no
+  edition.
 - Users never ask for derived editions, only for "the" reference plus a check,
   so the recipe machinery is more than they need.
 - Static Parquet range reads are too slow for the access patterns that matter,
