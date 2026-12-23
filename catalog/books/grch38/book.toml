@@ -18,6 +18,7 @@ sources = [
   "GRCh38-withdrawn-fix-patches", "GRCh38-analysis-sets",
   "hs38d1", "EBV", "IMGT-HLA-3.18.0",
   "UCSC-hg38", "Ensembl-116", "GENCODE-50", "Broad-hg38-v0", "1000G-GRCh38", "iGenomes-GRCh38",
+  "DRAGMAP", "Broad-hg38-dragen", "Illumina-DRAGEN-hg38",
 ]
 
 # Where a release's assembly_regions.txt and genomic_regions_definitions.txt disagree, the definitions are
@@ -40,6 +41,34 @@ why = "only in p13's assembly_regions.txt; no scaffold is placed in it"
 source = "GRCh38-analysis-sets"
 file = "unmasked_cognates_of_masked_CEN_PAR.txt"
 par_root = "CM000686.2"
+
+# Mask layers read from a published BED that names sequences as an edition does (`names`: a target whose recipe,
+# masks aside, gives each name's root). The bed_masks task refuses a name the edition lacks, a span past its root's
+# end, and overlapping spans; the recipes that mask with it are checked against their targets.
+[[bed_masks]]
+layer = "dragen_alt_mask_v1"
+source = "DRAGMAP"
+file = "fasta_mask/hg38_alt_mask.bed"
+names = "Broad_Homo_sapiens_assembly38"
+why = "DRAGEN's hg38 alt mask (v1): every alt scaffold and HLA allele of hs38DH, wholly or in part (100.7 Mb)"
+
+[[bed_masks]]
+layer = "dragen_ht_mask_v3"
+source = "Illumina-DRAGEN-hg38"
+file = "hg38-multigenome_reference_collection-v4.tar"
+member = "hg38-multigenome_reference_collection-v4/hg38-ht_mask_bed-v3.bed"
+names = "Broad_Homo_sapiens_assembly38"
+why = """DRAGEN's hg38 mask v3 (DRAGEN 4.3): v1 with the six MHC and three chr19 alts' spans reshaped, and 12
+regions added (on chr9, chr13, chr16, chr21, chrX, chr11_KI270721v1_random and chr22_KI270734v1_random: those of
+GIAB's GRC_exclusions_T2Tv2.bed) and chrUn_JTFH01000616v1_decoy whole (102.0 Mb)"""
+
+[[bed_masks]]
+layer = "dragen_ht_mask_v4"
+source = "Illumina-DRAGEN-hg38"
+file = "4.4/hg38-pangenome-reference-collection-v5-1.tar.gz"
+member = "hg38-ht_mask_bed-v4.bed"
+names = "Broad_Homo_sapiens_assembly38"
+why = "DRAGEN's hg38 mask v4 (DRAGEN 4.4, 4.5): v3 and chrUn_JTFH01000070v1_decoy (102.0 Mb)"
 
 # Where names come from beyond the assembly reports (aliases.parquet). A chromAlias file gives a namespace's names
 # by GenBank accession; a reproduced target gives the names it uses, for its roots that have none in that

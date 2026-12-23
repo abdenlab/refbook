@@ -31,6 +31,7 @@ class Book:
     agp_revisions: tuple[tuple[int, str], ...] = ()  # (release, root): AGP layouts known to change
     unstructured: tuple[str, ...] = ()       # releases with no assembly structure published anywhere (book.toml)
     derived_masks: tuple[dict, ...] = ()     # mask layers read from a published masked file (see book.toml)
+    bed_masks: tuple[dict, ...] = ()         # mask layers read from a published BED (or one in an archive), by an edition's names
 
 
 def load(books_dir: Path, sources: dict[str, Source]) -> dict[str, Book]:
@@ -59,6 +60,15 @@ def load(books_dir: Path, sources: dict[str, Source]) -> dict[str, Book]:
                               "optionally labels with labels_from")
             if m["source"] not in b["sources"]:
                 raise Refused(f"{b['name']}: derived mask {m['layer']}: its source is not among the book's")
+        for m in b.get("bed_masks", []):
+            if set(m) - {"member"} != {"layer", "source", "file", "names", "why"}:
+                raise Refused(f"{b['name']}: a BED mask has layer, source, file, names and why, and optionally "
+                              "member (the BED's path in the archive `file`)")
+            if m["source"] not in b["sources"]:
+                raise Refused(f"{b['name']}: BED mask {m['layer']}: its source is not among the book's")
+        layers_ = [m["layer"] for m in (*b.get("derived_masks", []), *b.get("bed_masks", []))]
+        if len(set(layers_)) != len(layers_):
+            raise Refused(f"{b['name']}: a mask layer is declared twice")
         unstructured = tuple(u["release"] for u in b.get("releases_without_structure", []))
         if set(unstructured) - set(b.get("releases", [])):
             raise Refused(f"{b['name']}: releases_without_structure not among its releases: {sorted(set(unstructured) - set(b['releases']))}")
@@ -71,7 +81,7 @@ def load(books_dir: Path, sources: dict[str, Source]) -> dict[str, Book]:
                               tuple((q["release"], q["region"], q["root"]) for q in b.get("region_quirks", [])),
                               b.get("hardmask_grc"), tuple(b.get("aliases", [])), b.get("checks"),
                               archive, tuple((q["release"], q["root"]) for q in b.get("agp_revisions", [])),
-                              unstructured, tuple(b.get("derived_masks", [])))
+                              unstructured, tuple(b.get("derived_masks", [])), tuple(b.get("bed_masks", [])))
     return out
 
 

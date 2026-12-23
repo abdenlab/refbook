@@ -122,9 +122,15 @@ def test_every_manifest_sequence_is_identified(cat):
     for (edition, s), a, b, c in zip(rows, by_md5, by_sq, by_name):
         m = store.metadata(cat, s.sha512t24u)["refbook"]
         assert a["evidence"] == "digest" and not a["notes"], (edition, s.name, a["notes"])
-        assert (a["sequence"], a["root_id"], a["operations"]) == (s.sha512t24u, m["root_id"], m["operations"])
+        # The store's root and operations, unless the name gives another root that makes the sequence (DRAGEN
+        # masks whole HLA alleles, so alleles of one length share a sequence of N): then that root's own.
+        root, ops = m["root_id"], m["operations"]
+        if s.root_id != root:
+            root, ops = s.root_id, min((list(d["operations"]) for d in cat.derivations[s.sha512t24u]
+                                        if d["root_id"] == s.root_id), key=len)
+        assert (a["sequence"], a["root_id"], a["operations"]) == (s.sha512t24u, root, ops)
         assert [{"edition": u["edition"], "name": u["name"]} for u in a["editions"]] == m["editions"]
-        assert b == a
+        assert b == {**a, "root_id": m["root_id"], "operations": m["operations"]}  # no name: the store's root
         if c["evidence"] == "name_and_length":
             settled += 1
             assert c["root_id"] == s.root_id and s.sha512t24u in c["cognates"]
@@ -177,6 +183,39 @@ def test_exact_dict_and_seqcol(cat, tmp_path):
     assert res.seqcol_digest == cat.targets["Broad_Homo_sapiens_assembly38"]["seqcol_digest"]
     assert "Broad_Homo_sapiens_assembly38" in res.seqcol_matches
     assert not res.unknown and len(res.sequences) == 3366
+
+
+@needs_catalog
+def test_the_dragen_masked_dict(cat, tmp_path):
+    """Broad's .dict of DRAGEN's alt-masked hg38 (hg38/v0/dragen_reference, as published): by its MD5s, exactly
+    the DRAGEN edition, and hs38DH with 786 sequences masked. By names and lengths alone, the two can't be told
+    apart, and the output says how they differ."""
+    from refbook.identify import describe, identify
+    h = read_header(FIXTURES / "broad_Homo_sapiens_assembly38_masked.dict.gz")
+    res = identify(h, cat)
+    assert [(c.edition, c.verdict) for c in res.best] == [("hs38dh-dragen-alt-masked", "exact")]
+    assert res.best[0].in_order_of == ["Broad_Homo_sapiens_assembly38_masked"]
+    assert res.seqcol_matches == ["Broad_Homo_sapiens_assembly38_masked"] and not res.unknown
+    hs38dh = next(c for c in res.ranked if c.edition == "hs38dh")
+    assert hs38dh.verdict == "partial" and len(hs38dh.different_bases) == 786
+    assert describe(hs38dh, cat)[0].endswith(
+        "a different version of the same sequence: header has it DRAGEN alt mask (v1), hs38dh has it as submitted "
+        "(INSDC); as in hs38dh-dragen-alt-masked")
+    # A wholly masked allele: a sequence of N other alleles of its length share, named as its own allele, masked.
+    allele = next(s.root_id for s in cat.manifests["hs38dh"] if s.name == "HLA-C*01:02:29")
+    i = dict(zip((e.name for e in h.entries), res.identities))["HLA-C*01:02:29"]
+    assert len({d["root_id"] for d in cat.derivations[i["sequence"]]}) > 1
+    assert (i["evidence"], i["root_id"], i["operations"], i["notes"]) == (
+        "digest", allele, ["dragen_alt_mask_v1"], [])
+
+    sizes = tmp_path / "masked.chrom.sizes"
+    sizes.write_text("".join(f"{e.name}\t{e.length}\n" for e in h.entries))
+    res = run(sizes, cat)
+    assert [(c.edition, c.verdict) for c in res.best] == [
+        ("hs38dh", "consistent"), ("hs38dh-dragen-alt-masked", "consistent")]
+    assert res.ambiguity == [(
+        "hs38dh-dragen-alt-masked vs hs38dh: 786 sequences differ in bases (525: DRAGEN alt mask (v1) vs as "
+        "released (IMGT/HLA 3.18.0); 261: DRAGEN alt mask (v1) vs as submitted (INSDC))")]
 
 
 @needs_catalog

@@ -2,6 +2,10 @@
 
 !!! note "A historical document"
 
+    The scope as first written, before the catalog was built. The
+    [concepts](../concepts/model.md) describe refbook as it is. Notes marked
+    *Since then* record how a prediction turned out.
+
 ## The problem in one paragraph
 
 "Aligned to hg38" does not identify a reference. Every distributor (GRC/NCBI,
@@ -261,6 +265,11 @@ its own right: it has a root we lack, or an operation we haven't modeled.
 Examples are DRAGEN's graph haplotypes, spike-ins (phiX, lambda, ERCC), and
 UCSC's superseded patches.
 
+*Since then (December 2026):* DRAGEN's graph haplotypes turned out not to be
+part of an edition at all. Illumina ships them encrypted, and they live in the
+hash table: a graph build writes its output against the same linear reference
+as the linear build, hs38DH. See the next note.
+
 ### What falls out
 
 The identity questions from the first draft follow without extra machinery:
@@ -411,6 +420,17 @@ distribution and the library.
   or added sequences aren't published. DRAGEN is the most likely case. If that
   is common, the catalog falls back to recording the digests it observes for
   those editions, and loses the explained diffs it is meant to provide.
+
+  *Since then (December 2026):* DRAGEN was never the problem it looked like.
+  Its files declare unmasked hs38DH: DRAGEN applies its alt mask only inside
+  its aligner, and writes BAMs and CRAMs against the unmasked reference
+  (checked on the 1000 Genomes DRAGEN reanalyses, 4.0 to 4.4), so they
+  identify as `hs38dh`. The masked reference is published only as Broad's
+  FASTA for DRAGEN-GATK, hs38DH with DRAGMAP's `hg38_alt_mask.bed`, cataloged
+  as `hs38dh-dragen-alt-masked`. The later masks DRAGEN loads (v3, v4) are
+  published as BEDs, inside Illumina's reference collections, but no file
+  declares the sequences they make: they are cataloged as layers, with no
+  edition.
 - Users never ask for derived editions, only for "the" reference plus a check,
   so the recipe machinery is more than they need.
 - Static Parquet range reads are too slow for the access patterns that matter,

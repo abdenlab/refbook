@@ -35,7 +35,7 @@ def test_every_stored_collection():
     """Every collection the build stores: its name is its top-level digest, and it
     is the level-2 representation the core computes (no transient attributes)."""
     files = sorted(file("collections").glob("*.json"))
-    assert len(files) == 89
+    assert len(files) == 91  # 89, and hs38dh-dragen-alt-masked: the edition and its target's order
     for f in files:
         doc = json.loads(f.read_text())
         names, lengths, sqs = doc["names"], doc["lengths"], doc["sequences"]
@@ -56,7 +56,7 @@ def test_every_derivation():
     for sq, ways in cat.derivations.items():
         for d in ways:
             by_root.setdefault(d["root_id"], []).append((sq, d["operations"], d.get("book")))
-    assert sum(map(len, by_root.values())) == 4411
+    assert sum(map(len, by_root.values())) == 5197  # 4,411, and 786 masked by DRAGEN's alt mask
     rng = random.Random(7)
     for root, ways in by_root.items():
         raw = bytes(bases.get(root))

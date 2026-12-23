@@ -45,11 +45,13 @@ BUILD.mkdir(parents=True, exist_ok=True)  # doit keeps its state beside it, and 
 CATALOG = BUILD / "catalog"
 SOURCES = sources.load(layout.SOURCES)
 BOOKS = books.load(layout.BOOKS, SOURCES)
-# The mask layers books derive from published masked files (book.toml derived_masks): published as layer_<name>.
-DERIVED = tuple(sorted({m["layer"] for b in BOOKS.values() for m in b.derived_masks}))
+# The mask layers books read from published files (book.toml derived_masks: a masked FASTA; bed_masks: a BED):
+# published as layer_<name>.
+DERIVED = tuple(sorted({m["layer"] for b in BOOKS.values() for m in (*b.derived_masks, *b.bed_masks)}))
 
 DOIT_CONFIG = {
-    "default_tasks": ["lock", "members", "assembly_members", "roots", "external_roots", "layers", "catalog_layers",
+    "default_tasks": ["lock", "members", "assembly_members", "roots", "external_roots", "layers", "bed_masks",
+                      "catalog_layers",
                       "observe", "reproduce", "editions", "catalog_editions", "aliases", "index", "check_gaps",
                       "check_roots", "check_materialize"],
     "dep_file": str(BUILD.parent / ".doit.db"),
@@ -630,6 +632,52 @@ def task_layers():
                           + [out / "notes.json", out / "inputs.json"]}
 
 
+def task_bed_masks():
+    """A book's mask layers read from a published BED (book.toml bed_masks), whose rows name sequences by an
+    edition's names: the target `names` gives them, its recipe (masks aside) compiled for each name's root. Runs
+    after the book's layers (the compiler reads its placements) and before the catalog's."""
+    for book in BOOKS.values():
+        if not book.bed_masks:
+            continue
+        here = BUILD / "books" / book.name
+        recipes = {r["target"]: r for r in books.recipes(layout.BOOKS, book.name)}
+        for m in book.bed_masks:
+            if m["names"] not in recipes:
+                raise Refused(f"BED mask {m['layer']}: no recipe for target {m['names']} in {book.name}")
+        srcs = list({m["source"]: SOURCES[m["source"]] for m in book.bed_masks}.values())
+        beds = [RAW / SOURCES[m["source"]].base / m["file"] for m in book.bed_masks]
+        paths = {"assembly_members": CATALOG / "members" / "assembly_members.parquet",
+                 "roots": CATALOG / "roots" / "roots.parquet", "root_blocks": CATALOG / "roots" / "root_blocks.parquet",
+                 "layer_iupac": CATALOG / "roots" / "layer_iupac.parquet",
+                 "roots_external": CATALOG / "external" / "roots_external.parquet",
+                 "layer_placements": here / "layers" / "layer_placements.parquet",
+                 "layer_padding": here / "layers" / "layer_padding.parquet"}
+        out = here / "bed_masks"
+
+        def action(book=book, recipes=recipes, paths=paths, beds=beds, out=out, srcs=srcs):
+            with layout.output(out) as tmp:
+                for m, bed in zip(book.bed_masks, beds):
+                    recipe = {k: v for k, v in recipes[m["names"]].items() if k != "mask"}
+                    t = engine.load_tables(paths, [recipe], book.name)
+                    names = {name: root for name, root, _ in engine.compile(recipe, t)}
+                    length = {acc: r["length"] for acc, r in t["roots"].items()}
+                    url = sources.url_of(bed.relative_to(RAW).as_posix())
+                    member = m.get("member")
+                    text = layers.bed_text(bed, member)
+                    table = layers.build_bed_mask(text, member or bed.name, url + (f"#{member}" if member else ""),
+                                                  names, length)
+                    pq.write_table(table, tmp / f"layer_{m['layer']}.parquet", compression="zstd")
+                    print(f"layer_{m['layer']}: {table.num_rows} spans on {len(set(table['root_id'].to_pylist()))} "
+                          f"roots, {sum(e - s for s, e in zip(table['start'].to_pylist(), table['end'].to_pylist()))} bp")
+                layout.record_inputs(tmp, [lock_path(s.name) for s in srcs])
+
+        dep = reads(srcs)
+        yield {"name": book.name, "actions": [action], "task_dep": dep["task_dep"],
+               "file_dep": list(paths.values()) + beds + dep["file_dep"]
+                           + sorted((layout.BOOKS / book.name / "recipes").glob("*.json")) + code("layers", "engine"),
+               "targets": [out / f"layer_{m['layer']}.parquet" for m in book.bed_masks] + [out / "inputs.json"]}
+
+
 def task_catalog_layers():
     """The catalog's layers: every book's. A root-keyed layer (AGP, hard-mask) has each root once, the same in
     every book that has it, and taken from the latest assembly's book (books newest first: grch38 before grch37).
@@ -651,7 +699,9 @@ def task_catalog_layers():
     def action():
         with layout.output(out) as tmp:
             for name in LAYERS + [f"layer_{n}" for n in DERIVED]:
-                found = [(b, d / f"{name}.parquet") for b, d in parts.items() if (d / f"{name}.parquet").exists()]
+                found = [(b, p) for b, d in parts.items() for p in (d / f"{name}.parquet",
+                                                                     d.parent / "bed_masks" / f"{name}.parquet")
+                         if p.exists()]
                 tables = [pq.read_table(p) for _, p in found]
                 if name in BOOK_KEYED:
                     tables = [t.add_column(0, "book", pa.array([b] * t.num_rows, pa.string()))
@@ -677,6 +727,7 @@ def task_catalog_layers():
     deps = [d / f"{n}.parquet" for b, d in parts.items() for n in LAYERS
             if n != "layer_hardmask_grc" or BOOKS[b].hardmask_grc]
     deps += [d / f"layer_{m['layer']}.parquet" for b, d in parts.items() for m in BOOKS[b].derived_masks]
+    deps += [d.parent / "bed_masks" / f"layer_{m['layer']}.parquet" for b, d in parts.items() for m in BOOKS[b].bed_masks]
     return {"actions": [action], "file_dep": deps + code("layers"),
             "targets": [out / f"{n}.parquet" for n in LAYERS] + [out / f"layer_{n}.parquet" for n in DERIVED]}
 

@@ -12,7 +12,9 @@
 //!     mitochondrion, for an edition that carries another);
 //!   - `{"roots": [...]}`: roots in no assembly (e.g. EBV);
 //!   - `{"collection": ..., "groups": [...]}`: external roots, in their
-//!     collection's rank order (never materialized).
+//!     collection's rank order. Their bases are never hosted, so a mask is the
+//!     only operation one may take (the library fetches its bases from the
+//!     source to apply it); the alphabet change is refused on them.
 //! - `mask`: `[{"layer": <name>, "with": "N"}]`, hard-mask a layer's spans.
 //! - `alphabet`: `{"iupac": "N"}`, every IUPAC code to N.
 //! - `pad`: `{"roles": [...]}`, put each selected member with one of the roles
@@ -82,7 +84,8 @@ pub enum RecipeError {
     /// A mask layer the tables don't have.
     UnknownLayer(String),
     UnsupportedAlphabet(String),
-    /// An external root (bases not hosted) that an operation would change.
+    /// An external root (bases not hosted) that an operation other than a mask
+    /// would change.
     ExternalChanged(String),
     /// A root to pad or orient that layer_padding doesn't place.
     NotPlaced(String),
@@ -132,7 +135,7 @@ impl fmt::Display for RecipeError {
             ExternalChanged(r) => {
                 write!(
                     f,
-                    "{r}: external root (bases not hosted) would need materializing"
+                    "{r}: external root (bases not hosted): only a mask may change it"
                 )
             }
         }
@@ -591,7 +594,12 @@ pub fn compile(recipe: &Recipe, t: &Tables) -> Result<Vec<Row>, RecipeError> {
                 }
             }
         }
-        if matches!(s.via, Via::External(_)) && !operations.is_empty() {
+        let masks = recipe
+            .mask
+            .iter()
+            .filter(|m| t.layers[&m.layer].contains(s.root_id))
+            .count();
+        if matches!(s.via, Via::External(_)) && operations.len() > masks {
             return Err(RecipeError::ExternalChanged(s.root_id.into()));
         }
         rows.push(Row {
@@ -746,6 +754,20 @@ mod tests {
         let row = |n: &str, r: &str, o: &[&str]| (n.to_string(), r.to_string(), ops(o));
         // H1 has IUPAC codes, but is external: iupac_to_n would change it.
         assert_eq!(rows, Err(RecipeError::ExternalChanged("H1".into())));
+        // A mask may change an external root (H2 has hardmask_x spans); H1 has none.
+        let rows = compiled(
+            r#"{"select": [{"collection": "HLA", "groups": ["A", "B"]}],
+            "mask": [{"layer": "hardmask_x", "with": "N"}],
+            "rename": {"namespace": "ucsc", "template": {"HLA": "HLA-{name}"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                row("HLA-A*01", "H1", &[]),
+                row("HLA-B*07", "H2", &["hardmask_x"])
+            ]
+        );
         let rows = compiled(
             r#"{"select": [{"assembly": "GCA_1.1", "roles": ["assembled-molecule",
                 "unlocalized-scaffold", "unplaced-scaffold"]}, {"roots": ["EBV.1"]}],

@@ -16,6 +16,8 @@
       "Broad_Homo_sapiens_assembly38": {"publisher": "Broad Institute", "alias": "Homo_sapiens_assembly38"},
       "1000G_GRCh38_full_analysis_set_plus_decoy_hla": {"publisher": "1000 Genomes", "alias": "GRCh38_full_analysis_set_plus_decoy_hla"},
       "iGenomes_GATK_GRCh38": {"publisher": "Illumina iGenomes", "alias": "GATK/GRCh38"}}},
+    {"label": "hs38dh-dragen-alt-masked", "targets": {
+      "Broad_Homo_sapiens_assembly38_masked": {"publisher": "Broad Institute (DRAGEN-GATK)", "alias": "Homo_sapiens_assembly38_masked"}}},
     {"label": "hg38", "targets": {
       "UCSC_hg38": {"publisher": "UCSC", "alias": "hg38"}}},
     {"label": "hg38-p14", "targets": {

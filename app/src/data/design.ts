@@ -57,7 +57,7 @@ const key = (root: string, ops: string[]) => [root, ...ops].join(" ");
 const ofBook = <T extends { book?: string | null }>(rows: T[], book: string) =>
   rows.filter((r) => r.book == null || r.book === book);
 
-/** Each book's tables, loaded once. */
+/** Each book's tables, with a shelf's mask layers, loaded once. */
 const loaded = new Map<string, Promise<DesignTables>>();
 
 type PlaceMember = { assembly_accession: string; assembly_name: string; genbank_accession: string; role: string; assembly_unit: string; assigned_molecule: string | null };
@@ -94,12 +94,13 @@ export function rootPlaces(cat: Catalog, book: { book: string; assembly: string;
 }
 
 /** The tables the compiler and the digests need, for one book (its members, placements and padding: a root can
- * be placed in two books), with the mask layers `shelf` offers and its editions use (about 0.4 MB, once). */
+ * be placed in two books), with the mask layers `shelf` offers and its editions use (about 0.4 MB, once for each book and shelf). */
 export function designTables(cat: Catalog, book: string, shelf: string[] = []): Promise<DesignTables> {
-  let p = loaded.get(book);
+  const key = [book, ...[...new Set(shelf)].sort()].join(" ");
+  let p = loaded.get(key);
   if (!p) {
     p = measure("design tables", () => load(cat, book, shelf));
-    loaded.set(book, p);
+    loaded.set(key, p);
   }
   return p;
 }

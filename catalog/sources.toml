@@ -173,6 +173,37 @@ base = "storage.googleapis.com/gcp-public-data--broad-references/hg38/v0"
 files = ["Homo_sapiens_assembly38.dict", "Homo_sapiens_assembly38.fasta.fai", "Homo_sapiens_assembly38.fasta"]
 
 [[source]]
+name = "DRAGMAP"
+roles = ["input"]
+note = """Illumina's DRAGMAP (the open-source DRAGEN mapper) at release 1.3.0: hg38_alt_mask.bed, a DRAGEN alt mask
+over hs38DH (all 261 alts and 525 HLA alleles), the one Broad's masked FASTA for DRAGEN-GATK writes in.
+Byte-identical to the copy in Broad's dragen_reference/. DRAGEN 4.0+ masks with later versions (v3, v4 in
+Illumina's reference collections), inside its aligner only: no masked FASTA is published for them, and DRAGEN's
+own BAMs and CRAMs declare unmasked hs38DH."""
+base = "raw.githubusercontent.com/Illumina/DRAGMAP/1.3.0"
+files = ["COPYRIGHT", "README.md", "fasta_mask/hg38_alt_mask.bed"]
+
+[[source]]
+name = "Illumina-DRAGEN-hg38"
+roles = ["input"]
+note = """Illumina's DRAGEN hg38 reference collections, for the alt masks DRAGEN 4.3+ masks with inside its aligner:
+hg38-ht_mask_bed-v3.bed in the multigenome collection v4 (DRAGEN 4.3) and hg38-ht_mask_bed-v4.bed (v3 plus
+chrUn_JTFH01000070v1_decoy) in the pangenome collection v5-1 (DRAGEN 4.4; byte-identical in v6-1, DRAGEN 4.5).
+Illumina publishes them only inside these archives (2.1 and 2.3 GB), which also hold the unmasked hg38.fa (hs38DH),
+the graph BEDs and an encrypted population msVCF. No masked FASTA is published for either mask, and DRAGEN's BAMs
+and CRAMs declare unmasked hs38DH, so the masks are layers with no edition."""
+base = "webdata.illumina.com/downloads/software/dragen/resource-files"
+files = ["hg38-multigenome_reference_collection-v4.tar", "4.4/hg38-pangenome-reference-collection-v5-1.tar.gz"]
+
+[[source]]
+name = "Broad-hg38-dragen"
+roles = ["target"]
+note = """Broad/GATK's hg38 for DRAGEN-GATK: hs38DH with DRAGEN's alt mask (v1) written in. The .dict carries M5 per
+sequence; the FASTA (3.25 GB) and the bwa and DRAGEN indexes beside it aren't fetched."""
+base = "storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/dragen_reference"
+files = ["Homo_sapiens_assembly38_masked.dict", "Homo_sapiens_assembly38_masked.fasta.fai", "hg38_alt_mask.bed"]
+
+[[source]]
 name = "1000G-GRCh38"
 roles = ["target"]
 note = "1000 Genomes' GRCh38 reference (hs38DH): metadata only, its .dict checked."

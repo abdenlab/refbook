@@ -57,4 +57,4 @@ The catalog tables are CC-BY-4.0. The sequences are INSDC records, distributed b
 
 The one root with no INSDC record, the hs37d5 decoy, is 1000 Genomes' concatenation of segments of other sequences, recorded with its make-up. The published files used as reproduction targets belong to their publishers and are not redistributed: the catalog records only their sequence names, lengths and digests.
 
-The IPD-IMGT/HLA alleles are licensed CC BY-NoDerivs, and their maintainers ask not to be mirrored, so the catalog records only their identifiers and digests. If you use the HLA entries, please cite IPD-IMGT/HLA.
+The IPD-IMGT/HLA alleles are licensed CC BY-NoDerivs, and their maintainers ask not to be mirrored, so the catalog records only their identifiers and digests. That holds for the alleles as DRAGEN masks them too: the catalog records the masked sequences' digests and the mask's spans, and the library applies the mask to the bases it reads from IPD-IMGT/HLA. If you use the HLA entries, please cite IPD-IMGT/HLA.

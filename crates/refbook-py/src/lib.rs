@@ -398,7 +398,8 @@ fn compile_recipe(
 
 /// The catalog tables identify reads, indexed once: the sequence store as
 /// (sq, md5, length, root_id, operations), roots as (root_id, length),
-/// aliases as (root_id, alias), manifests as (edition, name, sq).
+/// aliases as (root_id, alias), manifests as (edition, name, sq, root_id),
+/// derivations as (sq, root_id, operations).
 #[pyclass(frozen)]
 struct IdentifyTables(identify::IdentifyTables);
 
@@ -410,7 +411,8 @@ impl IdentifyTables {
         stored: Vec<(String, String, u64, String, Vec<String>)>,
         roots: Vec<(String, u64)>,
         aliases: Vec<(String, String)>,
-        manifests: Vec<(String, String, String)>,
+        manifests: Vec<(String, String, String, String)>,
+        derivations: Vec<(String, String, Vec<String>)>,
     ) -> Self {
         let stored = stored
             .into_iter()
@@ -422,9 +424,9 @@ impl IdentifyTables {
                 operations,
             })
             .collect();
-        IdentifyTables(
-            py.detach(|| identify::IdentifyTables::new(stored, roots, aliases, manifests)),
-        )
+        IdentifyTables(py.detach(|| {
+            identify::IdentifyTables::new(stored, roots, aliases, manifests, derivations)
+        }))
     }
 }
 

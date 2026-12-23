@@ -16,7 +16,8 @@ The terms refbook uses, grouped from the genome outward.
 **external root sequence**
 : A root sequence whose bases refbook may not redistribute (the IPD-IMGT/HLA
   alleles). The catalog holds its identity and digests; a library fetches the
-  bases from the source and checks them against the digests.
+  bases from the source and checks them against the digests. A mask is the only
+  nucleotide operation that may apply to one.
 
 **annotation layer**
 : An annotation of a root sequence in root coordinates, 0-based half-open.

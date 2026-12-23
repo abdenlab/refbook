@@ -143,7 +143,7 @@ def build(assembly: str, recipes: list[dict], curated: list[dict], reproduced: l
                 spans = tuple(s for m in ops if m not in (IUPAC_TO_N, *LAYOUT) for s in tables["spans"][m].get(acc, []))
                 positions = tuple(tables["iupac"].get(acc, [])) if IUPAC_TO_N in ops else ()
                 padding = engine.padding_of(tables, acc, ops)
-                if engine.derivative_digests(tables["blocks"], acc, spans, positions, padding) != (
+                if engine.derivative_digests(tables, acc, spans, positions, padding) != (
                         r["md5"], r["sha512t24u"]):
                     raise Refused(f"{label} {r['name']}: operations {ops} don't give its digests")
             elif (r["md5"], r["sha512t24u"]) != (tables["roots"][acc]["md5"], tables["roots"][acc]["sha512t24u"]):

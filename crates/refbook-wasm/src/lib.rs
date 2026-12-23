@@ -479,6 +479,14 @@ struct ManifestUse {
     edition: String,
     name: String,
     sha512t24u: String,
+    root_id: String,
+}
+
+#[derive(Deserialize)]
+struct DerivationRow {
+    sha512t24u: String,
+    root_id: String,
+    operations: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -487,12 +495,15 @@ struct IdentifyIn {
     roots: Vec<RootRow>,
     aliases: Vec<AliasRow>,
     manifests: Vec<ManifestUse>,
+    #[serde(default)]
+    derivations: Vec<DerivationRow>,
 }
 
 /// The catalog tables identify reads, built once. From {sequences, roots,
 /// aliases, manifests}: rows of sequences.parquet, of roots (root_id,
 /// length; hosted and external), of aliases.parquet (root_id, alias) and of
-/// manifests.parquet (edition, name, sha512t24u).
+/// manifests.parquet (edition, name, sha512t24u, root_id), and optionally of
+/// derivations.parquet (sha512t24u, root_id, operations).
 #[wasm_bindgen]
 pub struct IdentifyTables(identify::IdentifyTables);
 
@@ -519,7 +530,11 @@ impl IdentifyTables {
                 .collect(),
             t.manifests
                 .into_iter()
-                .map(|m| (m.edition, m.name, m.sha512t24u))
+                .map(|m| (m.edition, m.name, m.sha512t24u, m.root_id))
+                .collect(),
+            t.derivations
+                .into_iter()
+                .map(|d| (d.sha512t24u, d.root_id, d.operations))
                 .collect(),
         )))
     }

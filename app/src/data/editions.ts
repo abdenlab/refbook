@@ -28,7 +28,8 @@ export const ORIENT = "orient";
 export const OPERATION_LABELS: Record<string, string> = {
   hardmask_grc: "GRC hard-mask", par_y: "chrY PARs → N", [IUPAC_TO_N]: "IUPAC → N",
   t2t_dj_rdna_phr: "DJ, rDNA, PHR → N", t2t_5s_rdna: "5S rDNA → N", chry: "chrY → N",
-  chry_from_2: "chrY from its 2nd base → N",
+  chry_from_2: "chrY from its 2nd base → N", dragen_alt_mask_v1: "DRAGEN alt mask (v1)",
+  dragen_ht_mask_v3: "DRAGEN mask (v3)", dragen_ht_mask_v4: "DRAGEN mask (v4)",
   [PAD]: "N-padding into its parent's coordinates", [ORIENT]: "turned to its parent's strand",
 };
 

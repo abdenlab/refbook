@@ -81,10 +81,11 @@ let tables: Promise<rb.IdentifyTables> | null = null;
 /** The identify tables: the sequence store, the aliases and the manifests (about 0.5 MB, once). */
 export function identifyTables(cat: Catalog): Promise<rb.IdentifyTables> {
   return (tables ??= measure("identify tables", async () => {
-    const [sequences, aliases, manifests] = await Promise.all([
+    const [sequences, aliases, manifests, derivations] = await Promise.all([
       cat.table<{ sha512t24u: string; md5: string; length: number; root_id: string; operations: string[] }>("sequences.parquet"),
       cat.table<{ root_id: string; alias: string }>("aliases.parquet"),
-      cat.table<{ edition: string; name: string; sha512t24u: string }>("manifests.parquet"),
+      cat.table<{ edition: string; name: string; sha512t24u: string; root_id: string }>("manifests.parquet"),
+      cat.table<{ sha512t24u: string; root_id: string; operations: string[] }>("derivations.parquet"),
     ]);
     // Every root is in the store as itself (no operations): its length is the root's.
     const roots = sequences.filter((s) => s.operations.length === 0).map((s) => ({ root_id: s.root_id, length: s.length }));
@@ -92,7 +93,8 @@ export function identifyTables(cat: Catalog): Promise<rb.IdentifyTables> {
       sequences: sequences.map((s) => ({ ...s, operations: [...s.operations] })),
       roots,
       aliases: aliases.map((a) => ({ root_id: a.root_id, alias: a.alias })),
-      manifests: manifests.map((m) => ({ edition: m.edition, name: m.name, sha512t24u: m.sha512t24u })),
+      manifests: manifests.map((m) => ({ edition: m.edition, name: m.name, sha512t24u: m.sha512t24u, root_id: m.root_id })),
+      derivations: derivations.map((d) => ({ sha512t24u: d.sha512t24u, root_id: d.root_id, operations: [...d.operations] })),
     });
   }));
 }

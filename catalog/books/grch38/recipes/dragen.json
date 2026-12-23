@@ -1,0 +1,63 @@
+{
+  "_doc": "DRAGEN's hg38 alt mask written into hs38DH (see hs38dh.json): mask v1 (layer_dragen_alt_mask_v1, from DRAGMAP's fasta_mask/hg38_alt_mask.bed) as N over all 261 alt scaffolds and 525 HLA alleles, 100.7 Mb; 67 alts and 472 alleles wholly. Names and lengths are hs38DH's, so only digests tell the two apart. The fully masked alleles are N runs, so alleles of one length share a sequence: 333 names, 65 digests. The target is Broad's masked FASTA for DRAGEN-GATK, checked against its .dict M5s: the reference other tools align against in DRAGEN-GATK pipelines. DRAGEN itself applies a mask only inside its aligner, when it loads a hash table (reference.bin is unmasked), and writes its BAMs and CRAMs against unmasked hs38DH: in the 1000 Genomes DRAGEN reanalyses (s3://1000genomes-dragen-*), 3.7.6 masks nothing (alt-aware), and 4.0.3, 4.2.7 and 4.4.7 load later masks (named in each CRAM's hash-table @PG line: ...V2.bed, then v2 plus fixes, as Illumina's collections publish them as hg38-ht_mask_bed-v3 and v4), yet every CRAM's @SQ M5s are hs38DH's. Graph builds add population haplotypes to the hash table only.",
+  "recipes": [
+    {
+      "target": "Broad_Homo_sapiens_assembly38_masked",
+      "published": "https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/dragen_reference/Homo_sapiens_assembly38_masked.fasta",
+      "observed_from": "https://storage.googleapis.com/gcp-public-data--broad-references/hg38/v0/dragen_reference/Homo_sapiens_assembly38_masked.dict",
+      "select": [
+        {
+          "assembly": "GCA_000001405.15",
+          "roles": [
+            "assembled-molecule",
+            "unlocalized-scaffold",
+            "unplaced-scaffold",
+            "alt-scaffold"
+          ]
+        },
+        {
+          "roots": [
+            "AJ507799.2"
+          ]
+        },
+        {
+          "assembly": "GCA_000786075.2",
+          "roles": [
+            "unplaced-scaffold"
+          ]
+        },
+        {
+          "collection": "IMGT/HLA 3.18.0",
+          "groups": [
+            "A",
+            "B",
+            "C",
+            "DQA",
+            "DQB",
+            "DRB1"
+          ]
+        }
+      ],
+      "mask": [
+        {
+          "layer": "hardmask_grc",
+          "with": "N"
+        },
+        {
+          "layer": "dragen_alt_mask_v1",
+          "with": "N"
+        }
+      ],
+      "rename": {
+        "namespace": "ucsc",
+        "map": {
+          "AJ507799.2": "chrEBV"
+        },
+        "template": {
+          "GCA_000786075.2": "chrUn_{accession_v}_decoy",
+          "IMGT/HLA 3.18.0": "HLA-{name}"
+        }
+      }
+    }
+  ]
+}

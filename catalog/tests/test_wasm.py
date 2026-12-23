@@ -107,8 +107,10 @@ def test_wasm_identifies_like_python(tmp_path):
                       for sq, r in cat.sequence.items()],
         "roots": [{"root_id": r, "length": n} for r, n in cat.root_length.items()],
         "aliases": aliases,
-        "manifests": [{"edition": f, "name": s.name, "sha512t24u": s.sha512t24u}
+        "manifests": [{"edition": f, "name": s.name, "sha512t24u": s.sha512t24u, "root_id": s.root_id}
                       for f, seqs in cat.manifests.items() for s in seqs],
+        "derivations": [{"sha512t24u": sq, "root_id": d["root_id"], "operations": list(d["operations"])}
+                        for sq, ds in cat.derivations.items() for d in ds],
     }
     seqs = [s for seqs in cat.manifests.values() for s in seqs]
     entries = ([{"name": s.name, "length": s.length} for s in seqs] +
